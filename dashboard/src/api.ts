@@ -1,0 +1,265 @@
+// Typed client for the station API. Types mirror station/api/*.py.
+
+export type Kind = "program" | "short" | "commercial" | "bumper";
+export type EntryKind = Kind | "slate";
+
+export interface Entry {
+  id: number;
+  start: number;
+  end: number;
+  duration: number;
+  kind: EntryKind;
+  media_id: number | null;
+  in_point: number;
+  block: string | null;
+  title: string;
+  media_duration: number | null;
+  available: boolean;
+  width: number | null;
+  height: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+  locked: boolean;
+  source: string;
+  reason: string | null;
+  year: number | null;
+  season: number | null;
+  episode: number | null;
+  series_id: number | null;
+  series_title: string | null;
+  info?: string | null;
+}
+
+export interface Picture {
+  black_and_white: boolean;
+  sharpen: number;
+  contrast: number;
+  brightness: number;
+  gamma: number;
+}
+
+export interface PictureState { settings: Picture; defaults: Picture; live: boolean }
+
+export interface EngineState {
+  mode: "starting" | "on_air" | "slate" | "recovering" | "offline";
+  backend: string;
+  player_alive: boolean;
+  current_entry_id: number | null;
+  uptime_s: number;
+  player_restarts: number;
+  drift_corrections: number;
+  last_error: { ts: number; msg: string } | null;
+  log: { ts: number; level: "info" | "warn" | "error"; msg: string }[];
+}
+
+export interface Status {
+  station: { name: string; channel: number; tagline: string };
+  server_time: number;
+  tz_offset_s: number;
+  on_air: (Entry & { position: number }) | null;
+  next_program: Entry | null;
+  up_next: Entry[];
+  engine: EngineState | null;
+  library: { counts: Partial<Record<Kind, number>>; unavailable: number };
+  schedule: { coverage_end: number | null };
+}
+
+export interface Guide {
+  server_time: number;
+  tz_offset_s: number;
+  coverage_end: number | null;
+  entries: Entry[];
+  block_colors: Record<string, string>;
+}
+
+export interface Media {
+  id: number;
+  title: string;
+  filename: string;
+  kind: Kind;
+  duration_s: number | null;
+  year: number | null;
+  series_id: number | null;
+  series_title: string | null;
+  season: number | null;
+  episode: number | null;
+  tags: string[];
+  notes: string | null;
+  enabled: boolean;
+  available: boolean;
+  hold_until: number | null;
+  width: number | null;
+  height: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+  probe_error: string | null;
+  user_edited: boolean;
+  added_at: number;
+  last_aired: number | null;
+  airings: number;
+  next_scheduled: number | null;
+  collections: number[];
+  history?: { started_at: number; ended_at: number | null; status: string; detail: string | null }[];
+}
+
+export interface MediaPatch {
+  title?: string;
+  kind?: Kind;
+  year?: number | null;
+  series_title?: string;
+  season?: number | null;
+  episode?: number | null;
+  tags?: string[];
+  notes?: string | null;
+  enabled?: boolean;
+  hold_days?: number;
+  collection_ids?: number[];
+}
+
+export interface Series {
+  id: number;
+  title: string;
+  order_mode: "sequential" | "shuffle";
+  notes: string | null;
+  episodes: number;
+  total_s: number | null;
+  cover_media_id: number | null;
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  description: string | null;
+  items: number;
+}
+
+export interface BlockFilters {
+  collections: number[];
+  series: number[];
+  tags: string[];
+  year_min: number | null;
+  year_max: number | null;
+}
+
+export interface Block {
+  id: number;
+  name: string;
+  days: number[];
+  start_min: number;
+  end_min: number;
+  filters: BlockFilters;
+  priority: number;
+  color: string | null;
+  enabled: boolean;
+  start_date: string | null;
+  end_date: string | null;
+  notes: string | null;
+  created_by?: string;
+}
+
+export type BlockIn = Omit<Block, "id" | "created_by">;
+
+export interface DirectorStatus {
+  available: boolean;
+  reason: string | null;
+  model: string;
+  effort: string;
+  local: boolean;
+  busy: boolean;
+  busy_conversation: string | null;
+  last_error: { ts: number; msg: string } | null;
+}
+
+export type DirectorItem =
+  | { type: "user"; text: string; ts: number }
+  | { type: "assistant"; text: string; ts: number }
+  | { type: "action"; tool: string; summary: string; ok: boolean | null; pending: boolean; ts: number };
+
+export interface DirectorConversation {
+  conversation_id: string;
+  items: DirectorItem[];
+  tokens: { input: number; output: number; cache_read: number };
+  busy: boolean;
+}
+
+export interface DirectorAction { tool: string; summary: string; ok: number; created_at: number; conversation_id: string }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    cache: "no-store",
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = (data as { detail?: unknown }).detail;
+    const msg = typeof detail === "string" ? detail
+      : Array.isArray(detail) ? detail.map((d) => d.msg).join("; ")
+      : `HTTP ${res.status}`;
+    throw new ApiError(res.status, msg);
+  }
+  return data as T;
+}
+
+const qs = (params: Record<string, string | number | null | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+export const api = {
+  status: () => request<Status>("GET", "/api/status"),
+  guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
+  settings: () => request<Record<string, Record<string, unknown> | string>>("GET", "/api/settings"),
+
+  scan: () => request<{ summary: string; scheduled: number; errors: string[] }>("POST", "/api/library/scan"),
+  regenerate: () => request<{ scheduled: number }>("POST", "/api/schedule/regenerate"),
+  restartPlayer: () => request<{ ok: true }>("POST", "/api/playout/restart"),
+  picture: () => request<PictureState>("GET", "/api/picture"),
+  setPicture: (update: Partial<Picture>) => request<PictureState>("PUT", "/api/picture", update),
+
+  override: (media_id: number, start_ts?: number) =>
+    request<Entry>("POST", "/api/schedule/override", { media_id, start_ts: start_ts ?? null }),
+  lockEntry: (id: number, locked: boolean) => request("POST", `/api/schedule/entries/${id}/lock`, { locked }),
+  removeEntry: (id: number) => request<{ scheduled: number }>("DELETE", `/api/schedule/entries/${id}`),
+
+  media: (params: { q?: string; kind?: string; series_id?: number | null; collection_id?: number | null;
+                    status?: string; include_offline?: "true" | "false"; sort?: string; limit?: number; offset?: number }) =>
+    request<{ total: number; hidden_offline: number; items: Media[] }>("GET", `/api/media${qs(params)}`),
+  mediaItem: (id: number) => request<Media>("GET", `/api/media/${id}`),
+  patchMedia: (id: number, patch: MediaPatch) => request<Media>("PATCH", `/api/media/${id}`, patch),
+  resetMedia: (id: number) => request("POST", `/api/media/${id}/reset`),
+  thumbUrl: (id: number) => `/api/media/${id}/thumb`,
+
+  series: () => request<Series[]>("GET", "/api/series"),
+  patchSeries: (id: number, patch: Partial<Pick<Series, "title" | "order_mode" | "notes">>) =>
+    request("PATCH", `/api/series/${id}`, patch),
+
+  collections: () => request<Collection[]>("GET", "/api/collections"),
+  createCollection: (name: string, description?: string) =>
+    request<{ id: number }>("POST", "/api/collections", { name, description }),
+  updateCollection: (id: number, name: string, description?: string | null) =>
+    request("PATCH", `/api/collections/${id}`, { name, description }),
+  deleteCollection: (id: number) => request("DELETE", `/api/collections/${id}`),
+
+  directorStatus: () => request<DirectorStatus>("GET", "/api/director/status"),
+  directorSend: (text: string, conversation_id?: string | null) =>
+    request<{ conversation_id: string }>("POST", "/api/director/messages", { text, conversation_id: conversation_id ?? null }),
+  directorConversation: (id: string) => request<DirectorConversation>("GET", `/api/director/conversations/${id}`),
+  directorConversations: () =>
+    request<{ conversation_id: string; started: number; updated: number; first: string | null }[]>("GET", "/api/director/conversations"),
+  directorActions: () => request<DirectorAction[]>("GET", "/api/director/actions"),
+
+  blocks: () => request<Block[]>("GET", "/api/blocks"),
+  createBlock: (b: BlockIn) => request<{ id: number }>("POST", "/api/blocks", b),
+  updateBlock: (id: number, b: BlockIn) => request("PUT", `/api/blocks/${id}`, b),
+  deleteBlock: (id: number) => request("DELETE", `/api/blocks/${id}`),
+};

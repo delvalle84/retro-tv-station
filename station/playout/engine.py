@@ -1,0 +1,310 @@
+"""The playout engine: makes the screen match the schedule, continuously.
+
+Every tick it asks "what should be on air right now, and where in the file?" and corrects the
+player if reality differs. There is no playlist state to lose, so crashes and restarts land in
+the right place automatically.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+import time
+from collections import deque
+
+from station import db
+from station.config import Config
+from station.playout import picture
+from station.playout.player import Player, PlayerDied, PlayerUnavailable
+from station.scheduling import timeline
+from station.scheduling.blocks import prune_expired
+from station.scheduling.generator import ScheduleGenerator
+from station.scheduling.timeline import TimelineEntry
+
+log = logging.getLogger(__name__)
+
+TICK_S = 0.5
+DRIFT_CHECK_EVERY_S = 5.0
+SETTLE_GRACE_S = 3.0      # let a freshly loaded file start before judging it
+EARLY_END_ALLOWANCE_S = 3.0
+HORIZON_CHECK_EVERY_S = 60.0
+_UNSET = object()
+
+
+def _entry_key(entry: TimelineEntry | None) -> object:
+    """Identity of what should be on air. Not the row id alone: SQLite reuses ids after a rebuild
+    deletes the newest rows, so a replaced entry can come back with the same id and new content."""
+    if entry is None:
+        return None
+    return (entry.id, entry.media_id, entry.start, entry.in_point)
+
+
+class PlayoutEngine:
+    def __init__(self, cfg: Config, player: Player):
+        self.cfg = cfg
+        self.player = player
+        self._stop = threading.Event()
+        self._restart = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._state_lock = threading.Lock()
+
+        self._player_ready = False
+        self._current: TimelineEntry | None = None
+        self._current_key: object = _UNSET
+        self._airing_id: int | None = None
+        self._switched_at = 0.0
+        self._retried = False
+        self._last_drift_check = 0.0
+        self._last_horizon_check = 0.0
+        self._backoff = 1.0
+
+        self.mode = "starting"  # starting | on_air | slate | recovering | offline
+        self.started_at = time.time()
+        self.player_restarts = 0
+        self.drift_corrections = 0
+        self.last_error: dict | None = None
+        self.log_lines: deque[dict] = deque(maxlen=40)
+
+    # ---- control ------------------------------------------------------------------------------
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name="playout", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+        self.player.stop()
+
+    def request_restart(self) -> None:
+        self._note("info", "Player restart requested")
+        self._restart.set()
+
+    # ---- picture adjustments ------------------------------------------------------------------
+
+    @property
+    def _picture_path(self):
+        return self.cfg.data_dir / "picture.json"
+
+    def picture_settings(self) -> dict:
+        return picture.load(self._picture_path)
+
+    def set_picture(self, update: dict) -> dict:
+        """Save a (partial) change and apply it to the running player at once. No restart needed."""
+        settings = self.picture_settings() | picture.clean(update)
+        picture.save(self._picture_path, settings)
+        if self._player_ready:
+            self._apply_picture(settings)
+        self._note("info", "Picture: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in picture.clean(update).items()))
+        return settings
+
+    def _apply_picture(self, settings: dict | None = None) -> None:
+        try:
+            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings()))
+        except PlayerDied:
+            raise
+        except Exception as e:  # a picture setting must never take the station off the air
+            log.warning("Couldn't apply picture settings: %s", e)
+
+    def snapshot(self) -> dict:
+        with self._state_lock:
+            return {
+                "mode": self.mode,
+                "backend": self.player.name,
+                "player_alive": self.player.is_alive(),
+                "current_entry_id": self._current.id if self._current else None,
+                "uptime_s": time.time() - self.started_at,
+                "player_restarts": self.player_restarts,
+                "drift_corrections": self.drift_corrections,
+                "last_error": self.last_error,
+                "log": list(self.log_lines)[::-1],
+            }
+
+    # ---- loop ---------------------------------------------------------------------------------
+
+    def _run(self) -> None:
+        conn = db.connect(self.cfg.db_path)
+        generator = ScheduleGenerator(conn, self.cfg.schedule)
+        self._note("info", f"Playout engine online ({self.player.name})")
+        try:
+            while not self._stop.is_set():
+                try:
+                    if self._restart.is_set() or not self._player_ready:
+                        self._start_player()
+                    self._tick(conn, generator)
+                    self._backoff = 1.0
+                except PlayerDied as e:
+                    self._recover(str(e))
+                except PlayerUnavailable as e:
+                    self._set_mode("offline")
+                    self._error(str(e))
+                    self._stop.wait(15)
+                except Exception as e:  # never let one bad tick take the station off the air
+                    log.exception("Playout tick failed")
+                    if conn.in_transaction:
+                        conn.rollback()
+                    self._error(f"{type(e).__name__}: {e}")
+                    self._stop.wait(1)
+                if conn.in_transaction:  # never hold a write lock between ticks, whatever happened
+                    conn.commit()
+                self._stop.wait(TICK_S)
+        finally:
+            self._close_airing(conn, time.time(), "aired")
+            conn.close()
+
+    def _start_player(self) -> None:
+        if self._restart.is_set():
+            self.player_restarts += 1
+        self._restart.clear()
+        self._player_ready = False
+        self.player.start()
+        self._apply_picture()
+        self._player_ready = True
+        self._current_key = _UNSET  # force a re-tune at the correct position
+
+    def _recover(self, reason: str) -> None:
+        self._error(f"Player failure: {reason}; restarting in {self._backoff:.0f}s")
+        self._set_mode("recovering")
+        self._player_ready = False
+        self.player_restarts += 1
+        self._stop.wait(self._backoff)
+        self._backoff = min(self._backoff * 2, 30.0)
+
+    def _tick(self, conn, generator: ScheduleGenerator) -> None:
+        now = time.time()
+        if now - self._last_horizon_check >= HORIZON_CHECK_EVERY_S:
+            self._last_horizon_check = now
+            pruned = prune_expired(conn, time.strftime("%Y-%m-%d"))
+            # Always commit: sqlite3 opens a write transaction for a DELETE even when it matches
+            # nothing, and an uncommitted one would lock every other writer out of the database.
+            conn.commit()
+            if pruned:
+                self._note("info", "Removed expired one-off programming blocks")
+            added = generator.ensure_horizon()
+            if added:
+                self._note("info", f"Schedule extended by {added} entries")
+
+        if not self.player.is_alive():
+            raise PlayerDied("player process exited")
+
+        entry = timeline.entry_at(conn, now)
+        if _entry_key(entry) != self._current_key:
+            self._switch(conn, entry, now)
+        elif self.mode == "on_air" and entry and now - self._switched_at >= SETTLE_GRACE_S:
+            self._supervise(conn, entry, now)
+
+    # ---- transitions --------------------------------------------------------------------------
+
+    def _switch(self, conn, entry: TimelineEntry | None, now: float) -> None:
+        self._close_airing(conn, now, "aired")
+        with self._state_lock:
+            self._current = entry
+        self._current_key = _entry_key(entry)
+        self._switched_at = now
+        self._retried = False
+
+        if entry is None:
+            self._slate("Nothing scheduled")
+            return
+        if entry.is_slate:
+            self._slate(None)
+            return
+        if not entry.available or not entry.path or not os.path.exists(entry.path):
+            self._fail(conn, entry, now, "media file not found (drive disconnected?)")
+            return
+
+        offset = entry.offset_at(now)
+        self.player.play(entry.path, offset)
+        self._set_mode("on_air")
+        cur = conn.execute(
+            "INSERT INTO airing (schedule_entry_id, media_id, started_at, join_offset_s, status) "
+            "VALUES (?, ?, ?, ?, 'on_air')",
+            (entry.id, entry.media_id, now, offset),
+        )
+        conn.commit()
+        self._airing_id = cur.lastrowid
+        joined = f" (joined {_hms(offset)} in)" if offset > 2 else ""
+        self._note("info", f"ON AIR: {entry.title}{joined}")
+
+    def _supervise(self, conn, entry: TimelineEntry, now: float) -> None:
+        expected = entry.offset_at(now)
+
+        if self.player.is_idle():
+            if entry.end - now <= EARLY_END_ALLOWANCE_S:
+                return  # file ran a hair short of its probed duration; next entry is imminent
+            reason = self.player.last_error() or "playback stopped unexpectedly"
+            if not self._retried:
+                self._retried = True
+                self._note("warn", f"Playback stopped ({reason}); retrying {entry.title}")
+                self.player.play(entry.path, expected)
+                self._switched_at = now
+                return
+            self._fail(conn, entry, now, reason)
+            return
+
+        if now - self._last_drift_check >= DRIFT_CHECK_EVERY_S:
+            self._last_drift_check = now
+            self.player.ensure_playing()
+            pos = self.player.position()
+            if pos is not None and abs(pos - expected) > self.cfg.playout.drift_tolerance_s:
+                self.player.seek(expected)
+                self.drift_corrections += 1
+                self._note("warn", f"Drift {pos - expected:+.1f}s corrected on {entry.title}")
+
+    def _fail(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
+        self._error(f"{entry.title}: {reason}")
+        if self._airing_id is not None:
+            self._close_airing(conn, now, "failed", reason)
+        else:
+            conn.execute(
+                "INSERT INTO airing (schedule_entry_id, media_id, started_at, ended_at, status, detail) "
+                "VALUES (?, ?, ?, ?, 'failed', ?)",
+                (entry.id, entry.media_id, now, now, reason),
+            )
+            conn.commit()
+        self._slate("Technical difficulties")
+
+    def _slate(self, subtitle: str | None) -> None:
+        image = self.cfg.playout.standby_image
+        if image and os.path.isfile(image):
+            # The test card speaks for itself: no caption. The reason is in the transmitter log.
+            self.player.show_slate("", image)
+        else:
+            text = f"{self.cfg.station.name}  ·  CHANNEL {self.cfg.station.channel}\n\nPLEASE STAND BY"
+            if subtitle:
+                text += f"\n\n{subtitle.upper()}"
+            self.player.show_slate(text)
+        self._set_mode("slate")
+
+    def _close_airing(self, conn, now: float, status: str, detail: str | None = None) -> None:
+        if self._airing_id is None:
+            return
+        conn.execute(
+            "UPDATE airing SET ended_at = ?, status = ?, detail = ? WHERE id = ?",
+            (now, status, detail, self._airing_id),
+        )
+        conn.commit()
+        self._airing_id = None
+
+    # ---- bookkeeping --------------------------------------------------------------------------
+
+    def _set_mode(self, mode: str) -> None:
+        with self._state_lock:
+            self.mode = mode
+
+    def _note(self, level: str, msg: str) -> None:
+        getattr(log, "warning" if level == "warn" else level)(msg)
+        with self._state_lock:
+            self.log_lines.append({"ts": time.time(), "level": level, "msg": msg})
+
+    def _error(self, msg: str) -> None:
+        self._note("error", msg)
+        with self._state_lock:
+            self.last_error = {"ts": time.time(), "msg": msg}
+
+
+def _hms(seconds: float) -> str:
+    s = int(seconds)
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}"

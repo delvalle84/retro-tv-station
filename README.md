@@ -1,0 +1,157 @@
+# UHF 13: a retro TV station for a real CRT
+
+A self-programming television station that runs on a Raspberry Pi and broadcasts to a vintage
+black-and-white CRT over coax. It builds a clock-based schedule from a media library and plays
+whatever is "on" right now: tune in at 8:45 to an 8:00 movie and you join 45 minutes in, with
+commercials, station IDs and short subjects filling the breaks the way local TV once did.
+
+A web dashboard (at `http://uhf13.local` on the home network) shows what's on air, the program
+guide and the library, and lets you program the station by hand or by asking an AI programming
+director in plain English.
+
+```
+ media drive ──► Raspberry Pi 4 ──HDMI──► HDMI-to-RF modulator ──coax──► vintage black-and-white CRT
+                 (FastAPI + mpv)                (channel 13)
+                       ▲
+                       └── dashboard in any browser on the network (phone, laptop)
+```
+
+## What it does
+
+- **Always on air.** The schedule is a function of the clock, not a playlist. If the power goes out
+  or the player crashes, the station comes back and re-tunes to the right second of the right program.
+- **Real broadcast structure.** Programs start on :00 and :30; breaks are filled with period
+  commercials, bumpers and shorts; station IDs land right before the half hour.
+- **Program guide.** A TV-Guide-style grid for the next week. Click any slot to see why it was
+  scheduled, replace it, lock it, or put a title on a 30-day hold.
+- **Programming blocks.** Recurring windows like "Saturday Morning Cartoons, 7–11 AM" drawn from
+  collections, series, tags or decades.
+- **AI programming director.** Requests like *"Make Friday night a 1950s sci-fi double feature"* or
+  *"What films should I add to round out the horror collection?"* The director (Claude) builds
+  blocks and collections through a set of tools and explains each choice. It can recommend films
+  you don't own yet, and it checks the library first so it never suggests something already there.
+  It never touches playback timing, and the station runs normally without it.
+- **Program notes.** Every title gets a short TV-Guide-style write-up (plot, director, cast) shown
+  with what's playing. Vague episode notes can be re-done by looking up the season's episode guide
+  on the web.
+- **Picture controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma,
+  changed live from the Settings page while you watch the set, with no restart.
+- **Library tools.** Turns messy download names into clean titles, years and series/episode numbers.
+  Every rename stays in its folder and writes an undo file.
+
+## Design decisions worth calling out
+
+- **The clock is the source of truth.** The scheduler fills the timeline ahead of time; the playout
+  engine only asks "what should be on at this second, and how far in?" That one rule is what makes
+  crash recovery, tuning in mid-program and multi-day guides all fall out naturally.
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the whole design.)
+- **AI is optional and fenced in.** The director works through a fixed set of read and write tools
+  over the database. It can't play, skip or retime anything, and every change it makes is logged
+  with its reason.
+- **Costs are visible.** AI features report tokens and dollars per run. Program notes for a
+  2,000-title library cost about $2; per-episode web lookups are offered for the few that need them.
+- **Nothing destructive by default.** Media files are only ever read during playback. Library cleanup
+  plans every change in a CSV for review first, and each run writes an undo file.
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Station service | Python 3.11+, FastAPI, SQLite |
+| Playout | mpv, controlled over its JSON IPC socket (DRM output on the Pi, no desktop needed) |
+| Media probing | FFmpeg / ffprobe |
+| Dashboard | React + TypeScript, built with Vite |
+| AI director and program notes | Claude via the Anthropic Python SDK (tool use, web search) |
+| Hardware | Raspberry Pi 4, USB media drive, HDMI-to-RF modulator, black-and-white CRT |
+
+## Project layout
+
+```
+station/
+  api/          FastAPI app: dashboard API, picture settings, director endpoints
+  director/     AI programming director, its tools, program-notes writer
+  library/      scanner (ffprobe), file-name parser, series grouping
+  playout/      engine that keeps the right thing on air; mpv controller; picture settings
+  scheduling/   clock-based timeline builder and blocks
+  web/          built dashboard (served by the station)
+dashboard/      dashboard source (React + TypeScript)
+deploy/pi/      Raspberry Pi installer and helper scripts
+tools/          library cleanup, test media generator, Pi bundle builder
+tests/          unit tests
+docs/           architecture and Raspberry Pi setup guide
+```
+
+## Try it on a PC (Windows)
+
+```powershell
+winget install -e --id Python.Python.3.12
+winget install -e --id Gyan.FFmpeg.Essentials
+winget install -e --id shinchiro.mpv
+```
+
+Open a new terminal so PATH updates take effect, then in this folder:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy config\station.example.toml config\station.toml
+python tools\make_test_media.py --quick   # fake programs, ads and station IDs in .\media
+python -m station run                      # scan, schedule, play, serve the dashboard
+```
+
+- Dashboard: http://localhost:8080
+- `python -m station run --simulate` runs without opening a video window.
+- `python -m station now` shows what's on air; `python -m station schedule --show 6` prints the next 6 hours.
+
+The test programs show a running seconds counter. Restart the station mid-program and the counter
+picks up where the clock says it should be.
+
+## Run it on a Raspberry Pi
+
+See [docs/PI_SETUP.md](docs/PI_SETUP.md): flash Raspberry Pi OS Lite, copy the bundle made by
+`python tools/make_pi_bundle.py <library-path>`, and run `deploy/pi/install.sh`. The station starts on
+boot as a systemd service and outputs straight to HDMI.
+
+## Using your own media
+
+Point `library.paths` in `config/station.toml` at your folders. Folder names decide the kind of file:
+
+| Folder name anywhere in the path | Treated as |
+|---|---|
+| `commercials/`, `ads/` | commercial |
+| `bumpers/`, `idents/`, `station-ids/`, `interstitials/` | station ID (placed right before :00 / :30) |
+| `shorts/` | short subject (fills long breaks) |
+| anything else | program (starts on :00 / :30) |
+
+Programs named like `Show - S01E02 - Title`, `Show 1x02` or `Show - Episode 2`, or stored in
+`Show Name/Season 1/`, are grouped into series and air in episode order.
+
+To tidy messy file names, `python tools\library_cleanup.py plan <library-path>` writes `rename-plan.csv`
+without changing anything. Review it, then run `apply rename-plan.csv`, which writes an undo file for
+`undo <file>`. The rules in that script were written for one particular library, so adjust them for yours.
+
+## Turning on the AI features (optional)
+
+1. Create an API key at console.anthropic.com.
+2. On a PC, store it for your user: `setx ANTHROPIC_API_KEY "your-key-here"`, then open a new terminal.
+   On the Pi, the installer creates `/etc/uhf13.env` (readable only by root) for the key.
+3. Restart the station. The **Director** tab comes alive, and program notes are written automatically
+   for new titles after each library scan (or on request via `POST /api/director/info`).
+
+Each director request typically costs a few cents; the Director page shows tokens per conversation.
+
+## Working on the dashboard
+
+```powershell
+cd dashboard
+npm install
+npm run dev      # hot-reloading UI on http://localhost:5173, talking to the running station
+npm run build    # writes station/web/
+```
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests
+```

@@ -1,0 +1,132 @@
+"""REST API for the dashboard. Reads the database; asks the engine only for live player state."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from fastapi import Body, FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from station import __version__, db
+from station.api import director_routes, library_routes, programming_routes
+from station.director.agent import Director, DirectorUnavailable
+from station.director.media_info import InfoWriter
+from station.api.programming_routes import tz_offset
+from station.config import Config
+from station.library.probe import ProbeToolMissing
+from station.library.scanner import scan_library
+from station.playout import picture
+from station.playout.engine import PlayoutEngine
+from station.scheduling import timeline
+from station.scheduling.generator import ScheduleGenerator
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+NEW_NOTES_CAP = 100   # most titles a single scan will write program notes for automatically
+
+
+def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None) -> FastAPI:
+    app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
+    app.include_router(library_routes.build_router(cfg))
+    app.include_router(programming_routes.build_router(cfg))
+    director = director or Director(cfg)
+    notes_writer = InfoWriter(cfg.db_path, director._client_or_raise)
+    app.include_router(director_routes.build_router(cfg, director, notes_writer))
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "version": __version__}
+
+    @app.get("/api/status")
+    def status():
+        now = time.time()
+        with db.session(cfg.db_path) as conn:
+            current = timeline.entry_at(conn, now)
+            nxt = timeline.upcoming(conn, current.end if current else now, limit=16)
+            library = {r["kind"]: r["n"] for r in conn.execute(
+                "SELECT kind, COUNT(*) AS n FROM media WHERE available = 1 AND duration_s IS NOT NULL GROUP BY kind")}
+            unavailable = conn.execute("SELECT COUNT(*) FROM media WHERE available = 0").fetchone()[0]
+            coverage_end = conn.execute("SELECT MAX(end_ts) FROM schedule_entry").fetchone()[0]
+
+        on_air = current.to_dict() | {"position": now - current.start} if current else None
+        # Only real programs: a short clip used to plug a gap in a break isn't "the next program".
+        next_program = next((e.to_dict() for e in nxt if e.kind == "program"), None)
+        return {
+            "station": {"name": cfg.station.name, "channel": cfg.station.channel, "tagline": cfg.station.tagline},
+            "server_time": now,
+            "tz_offset_s": tz_offset(now),
+            "on_air": on_air,
+            "next_program": next_program,
+            "up_next": [e.to_dict() for e in nxt],
+            "engine": engine.snapshot() if engine else None,
+            "library": {"counts": library, "unavailable": unavailable},
+            "schedule": {"coverage_end": coverage_end},
+        }
+
+    @app.post("/api/library/scan")
+    def scan():
+        with db.session(cfg.db_path) as conn:
+            try:
+                report = scan_library(conn, cfg.library.paths, cfg.library.ffprobe_path)
+            except ProbeToolMissing as e:
+                raise HTTPException(status_code=500, detail=str(e))
+            added = ScheduleGenerator(conn, cfg.schedule).ensure_horizon()
+        notes = None
+        if report.added and not notes_writer.state.get("running"):
+            # New downloads get program notes in the background (a cent or so each). Capped so a scan
+            # that finds a whole new drive doesn't start a big bill on its own.
+            try:
+                notes = notes_writer.start(limit=min(report.added + 5, NEW_NOTES_CAP))["total"]
+            except (DirectorUnavailable, RuntimeError):
+                pass
+        return {"summary": report.summary(), "scheduled": added, "errors": report.errors[:20],
+                "writing_notes_for": notes}
+
+    @app.post("/api/playout/restart")
+    def restart_player():
+        if engine is None:
+            raise HTTPException(status_code=409, detail="Playout engine is not running")
+        engine.request_restart()
+        return {"ok": True}
+
+    @app.get("/api/picture")
+    def get_picture():
+        """CRT picture adjustments; changes apply live to the feed."""
+        return {"settings": engine.picture_settings() if engine else picture.load(cfg.data_dir / "picture.json"),
+                "defaults": picture.DEFAULTS, "live": engine is not None}
+
+    @app.put("/api/picture")
+    def put_picture(body: dict = Body(...)):
+        if engine is None:
+            raise HTTPException(status_code=409, detail="Playout engine is not running")
+        try:
+            return {"settings": engine.set_picture(body), "defaults": picture.DEFAULTS, "live": True}
+        except (ValueError, TypeError) as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
+    @app.get("/api/settings")
+    def settings():
+        """Read-only view of the running configuration (editing arrives with Pi deployment)."""
+        db_size = cfg.db_path.stat().st_size if cfg.db_path.exists() else 0
+        return {
+            "version": __version__,
+            "station": vars(cfg.station),
+            "library": {"paths": [str(p) for p in cfg.library.paths], "scan_on_start": cfg.library.scan_on_start},
+            "schedule": vars(cfg.schedule),
+            "playout": {"backend": engine.player.name if engine else cfg.playout.backend,
+                        "fullscreen": cfg.playout.fullscreen, "drift_tolerance_s": cfg.playout.drift_tolerance_s,
+                        "mpv_path": cfg.playout.mpv_path},
+            "web": vars(cfg.web),
+            "storage": {"data_dir": str(cfg.data_dir), "db_bytes": db_size},
+        }
+
+    if (WEB_DIR / "index.html").exists():
+        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="dashboard")
+    else:
+        @app.get("/", response_class=HTMLResponse)
+        def no_dashboard():
+            return ("<p style='font-family:monospace'>Dashboard not built. Run <code>npm run build</code> in "
+                    "<code>dashboard/</code>. The API is live at <a href='/docs'>/docs</a>.</p>")
+
+    return app

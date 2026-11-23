@@ -1,0 +1,11 @@
+[0:v]crop=1365:1024:(iw-1365)/2:0,scale=1440:1080,setsar=1,fps=30,format=yuv420p,split=2[base][ring];
+[ring]crop=700:500:370:30,eq=brightness=0.12:contrast=1.25:saturation=1.4,format=yuva420p,
+  geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*pow(0.5+0.5*sin(2*PI*T*1.1),3)*min(1,min(min(X,W-X),min(Y,H-Y))/90)'[glow];
+[base][glow]overlay=370:30:format=auto[lit];
+[lit]scale=2880:2160,zoompan=z='1+0.07*on/300':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=720x540:fps=30,
+  noise=alls=100:allf=t+u:enable='lt(t,0.45)+gt(t,9.55)',
+  eq=contrast=0.35:brightness=0.08:enable='lt(t,0.3)+gt(t,9.7)',
+  noise=alls=60:allf=t+u:enable='lt(t,0.3)+gt(t,9.7)',
+  noise=alls=6:allf=t,
+  format=yuv420p[v];
+anoisesrc=d=10:c=white:a=0.3,volume='if(lt(t,0.45)+gt(t,9.55),1,0)':eval=frame,aformat=channel_layouts=stereo[a]

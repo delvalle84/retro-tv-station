@@ -1,0 +1,45 @@
+# Retro TV Station configuration.
+# Copy this file to config/station.toml and edit. Relative paths are relative to the project root.
+
+data_dir = "data"                 # database + logs. On the Pi, put this on the HDD, not the SD card.
+
+[station]
+name = "UHF 13"
+channel = 3
+tagline = "Broadcasting from somewhere else"
+
+[library]
+# Folder names decide what a file is:
+#   commercials/  -> commercial      bumpers/ or idents/ -> station ID
+#   shorts/       -> short           anything else       -> program
+paths = ["media"]
+ffprobe_path = "ffprobe"
+scan_on_start = true
+
+[schedule]
+slot_minutes = 30                 # programs start on these boundaries
+horizon_hours = 48                # how far ahead to keep the schedule filled (use 168 on the Pi)
+program_cooldown_hours = 72       # avoid repeating a program within this window
+filler_cooldown_minutes = 90      # avoid repeating a commercial/ID within this window
+
+[playout]
+backend = "mpv"                   # "mpv" or "simulate" (no video, for headless testing)
+mpv_path = "mpv"
+fullscreen = false
+drift_tolerance_s = 2.5
+extra_args = []                   # e.g. ["--screen=1"] to put the picture on a second monitor
+standby_image = ""                # test card for "please stand by", e.g. "media/standby.png" (empty = text on black)
+
+[director]
+# AI programming director. Optional: without a key the station keeps broadcasting by its rules.
+# Put your key in the environment variable named below; never in this file.
+enabled = true
+model = "claude-opus-5-5"
+effort = "medium"                 # low | medium | high | xhigh | max
+api_key_env = "ANTHROPIC_API_KEY"
+# base_url = "http://localhost:11434"   # an Anthropic-compatible local server (e.g. Ollama); set model to a local one
+max_steps = 24
+
+[web]
+host = "0.0.0.0"                  # reachable from your phone on the LAN
+port = 8080

@@ -1,0 +1,5 @@
+# Store text with LF; shell scripts must stay LF so they run on the Pi.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Dashboard dependencies (the built dashboard in station/web/ is committed)
+dashboard/node_modules/
+
+# Station state: database, logs, thumbnails
+data/
+
+# Media: real libraries and generated test media stay local
+media/
+
+# Personal configuration (copy config/station.example.toml)
+config/station.toml
+/etc/
+*.env
+.env*
+
+# Library cleanup plans and undo files list personal library contents
+/*.csv
+/recycle-list-*.txt
+tools/cleanup_rules.py
+
+# Editor and assistant settings
+.claude/settings.local.json
+.vscode/

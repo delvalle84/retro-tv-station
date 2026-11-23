@@ -1,0 +1,81 @@
+"""Director API: talk to the AI programming director and watch it work."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from station import db
+from station.config import Config
+from station.director.agent import Director, DirectorUnavailable, conversations, transcript
+from station.director.media_info import InfoWriter
+
+
+class MessageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    conversation_id: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$")
+
+
+class InfoIn(BaseModel):
+    sample: int | None = Field(None, ge=1, le=50)     # mixed test set
+    limit: int | None = Field(None, ge=1, le=2000)    # next N titles without info
+    ids: list[int] | None = Field(None, max_length=200)
+    lookup: bool = False                               # redo vague episode notes using the web
+
+
+def build_router(cfg: Config, director: Director, writer: InfoWriter | None = None) -> APIRouter:
+    r = APIRouter(prefix="/api/director")
+
+    @r.get("/status")
+    def status():
+        return director.status()
+
+    @r.post("/messages", status_code=202)
+    def send(body: MessageIn):
+        try:
+            cid = director.start_turn(body.conversation_id, body.text)
+        except DirectorUnavailable as e:
+            raise HTTPException(503, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        return {"conversation_id": cid}
+
+    @r.get("/conversations")
+    def list_conversations():
+        with db.session(cfg.db_path) as conn:
+            return conversations(conn)
+
+    @r.get("/conversations/{conversation_id}")
+    def get_conversation(conversation_id: str):
+        with db.session(cfg.db_path) as conn:
+            t = transcript(conn, conversation_id)
+        return t | {"busy": director.status()["busy_conversation"] == conversation_id}
+
+    @r.get("/actions")
+    def recent_actions(limit: int = 30):
+        """Audit log of everything the director changed, newest first."""
+        with db.session(cfg.db_path) as conn:
+            rows = conn.execute(
+                "SELECT tool, summary, ok, created_at, conversation_id FROM director_action "
+                "WHERE tool NOT IN ('catalog_overview','search_media','check_library','get_schedule','list_blocks','list_collections') "
+                "ORDER BY id DESC LIMIT ?", (min(limit, 200),)).fetchall()
+        return [dict(x) for x in rows]
+
+    # ---- program notes (media.info) -----------------------------------------------------------
+    writer = writer or InfoWriter(cfg.db_path, director._client_or_raise)
+
+    @r.post("/info", status_code=202)
+    def write_info(body: InfoIn):
+        """Have Claude write program notes for titles that don't have any yet. Billed per run."""
+        try:
+            return writer.start(body.sample, body.limit, body.ids, body.lookup)
+        except DirectorUnavailable as e:
+            raise HTTPException(503, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+
+    @r.get("/info")
+    def info_progress():
+        return writer.state
+
+    return r
