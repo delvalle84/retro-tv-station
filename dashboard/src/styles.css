@@ -305,8 +305,19 @@ main > .grid { display: grid; }
 .rundown .t { font-family: var(--mono); font-size: 13px; color: var(--phos); font-variant-numeric: tabular-nums; }
 .rundown .name { color: var(--text); font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rundown .meta { font-family: var(--mono); font-size: 11px; color: var(--faint); text-transform: uppercase; white-space: nowrap; }
-.rundown .break .name { color: var(--dim); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
-.rundown .break .t { color: var(--faint); }
+.rundown .name .sub { display: block; margin-top: 2px; font-family: var(--mono); font-size: 11px; color: var(--faint);
+  overflow: hidden; text-overflow: ellipsis; }
+.rundown .name .sub:empty { display: none; }
+/* A program after midnight gets the new day's name on the line above it. */
+.rundown li.new-day { position: relative; margin-top: 22px; border-top: 1px solid var(--line); }
+.rundown li.new-day::before {
+  content: attr(data-day); position: absolute; top: -9px; left: 0; padding-right: 8px; background: var(--panel);
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; color: var(--dim);
+}
+.later-head { display: block; margin: 14px 0 2px; }
+.guide-link { display: block; margin-top: 10px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--phos); text-decoration: none; }
+.guide-link:hover { text-decoration: underline; }
 .lock { color: var(--orange); }
 
 /* ---------- Status ---------- */

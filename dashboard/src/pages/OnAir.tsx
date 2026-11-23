@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Entry } from "../api";
 import { api } from "../api";
-import { dayHm, dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL } from "../format";
+import { dayHm, dayName, dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, stationDate } from "../format";
 import { useStation, useTick } from "../station";
 import { Panel, Thumb } from "../ui";
 
@@ -85,8 +85,7 @@ function UpNext() {
   const now = useTick(1000);
   const s = status!;
   const nxt = s.next_program;
-  const idx = nxt ? s.up_next.findIndex((e) => e.id === nxt.id) : -1;
-  const rows = groupBreaks(idx >= 0 ? s.up_next.slice(idx + 1) : s.up_next).slice(0, 8);
+  const day = (ts: number) => stationDate(ts, tz).getUTCDate();
 
   return (
     <Panel num="02" title="Up Next" className="next" aside={nxt ? <span className="mono">IN {hms(nxt.start - now)}</span> : null}>
@@ -97,40 +96,40 @@ function UpNext() {
         {nxt?.series_title && <div className="dim mono small">{nxt.series_title} {episodeLabel(nxt)}</div>}
         {nxt?.info && <p className="synopsis clamp">{nxt.info}</p>}
       </div>
+      {s.later.length > 0 && <div className="label later-head">Later on {s.station.name}</div>}
       <ol className="rundown">
-        {rows.map((r) => (
-          <li key={r.id} className={r.isBreak ? "break" : ""}>
-            <span className="t">{hm(r.start, tz)}</span>
-            <span className="name" title={r.label}>{r.locked && <span className="lock" title="Manual override">◆ </span>}{r.label}</span>
-            <span className="meta">{r.meta}</span>
-          </li>
-        ))}
+        {s.later.map((e, i) => {
+          const prevStart = i === 0 ? nxt?.start : s.later[i - 1].start;
+          const newDay = prevStart != null && day(e.start) !== day(prevStart);
+          return (
+            <li key={e.id} className={newDay ? "new-day" : ""} data-day={newDay ? dayName(e.start, tz) : undefined}>
+              <span className="t">{hm(e.start, tz)}</span>
+              <span className="name" title={e.title}>
+                {e.locked && <span className="lock" title="Manual override">◆ </span>}{e.series_title ?? e.title}
+                <span className="sub">{subline(e)}</span>
+              </span>
+              <span className="meta">{dur(e.duration)}</span>
+            </li>
+          );
+        })}
       </ol>
+      <a className="guide-link" href="#/guide">Full guide →</a>
     </Panel>
   );
 }
 
-interface Row { id: number; start: number; label: string; meta: string; isBreak: boolean; locked: boolean }
+/** The small line under a guide title: episode number and title for TV, year for films. */
+function subline(e: Entry): string {
+  if (!e.series_title) return e.year ? String(e.year) : "";
+  return [episodeLabel(e), episodeTitle(e.title, e.series_title)].filter(Boolean).join(" · ");
+}
 
-export function groupBreaks(entries: Entry[]): Row[] {
-  const rows: (Row & { end: number; count: number })[] = [];
-  for (const e of entries) {
-    const isBreak = !(e.kind === "program" || e.kind === "short");
-    const prev = rows[rows.length - 1];
-    if (isBreak && prev?.isBreak) {
-      prev.end = e.end;
-      prev.count += 1;
-      prev.label = `Break · ${prev.count} items`;
-      prev.meta = dur(prev.end - prev.start);
-    } else {
-      rows.push({
-        id: e.id, start: e.start, end: e.end, count: 1, isBreak, locked: e.locked,
-        label: isBreak ? "Break · 1 item" : e.title,
-        meta: isBreak ? dur(e.duration) : `${e.kind === "short" ? "Short · " : ""}${dur(e.duration)}`,
-      });
-    }
-  }
-  return rows;
+/** "The Munsters S01E04 Rock-A-Bye Munster" -> "Rock-A-Bye Munster": the title without the show name or episode code. */
+function episodeTitle(title: string, series: string): string {
+  let t = title.trim();
+  if (t.toLowerCase().startsWith(series.toLowerCase())) t = t.slice(series.length);
+  t = t.replace(/^[\s\-–—:·]*(S\d+\s*E\d+)?[\s\-–—:·]*/i, "");
+  return t;
 }
 
 function StationStatus() {

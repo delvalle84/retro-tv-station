@@ -88,6 +88,18 @@ def upcoming(conn: sqlite3.Connection, after_ts: float, limit: int = 12) -> list
     return [_row(r) for r in rows]
 
 
+def programs_after(conn: sqlite3.Connection, after_ts: float, until_ts: float | None = None,
+                   limit: int = 24) -> list[TimelineEntry]:
+    """Programs (not break items) starting at or after after_ts, and before until_ts if given."""
+    sql = _SELECT + " WHERE s.kind = 'program' AND s.start_ts >= ?"
+    args: list = [after_ts - 0.001]
+    if until_ts is not None:
+        sql += " AND s.start_ts < ?"
+        args.append(until_ts)
+    rows = conn.execute(sql + " ORDER BY s.start_ts LIMIT ?", (*args, limit))
+    return [_row(r) for r in rows]
+
+
 def between(conn: sqlite3.Connection, start: float, end: float) -> list[TimelineEntry]:
     rows = conn.execute(
         _SELECT + " WHERE s.end_ts > ? AND s.start_ts < ? ORDER BY s.start_ts", (start, end)

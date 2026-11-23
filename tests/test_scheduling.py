@@ -165,6 +165,21 @@ class TimelineTests(unittest.TestCase):
         self.assertAlmostEqual(e.offset_at(start + 45 * 60), 2700)
         self.assertIsNone(timeline.entry_at(conn, start + 5400))  # end is exclusive
 
+    def test_programs_after_skips_break_items_and_stops_at_the_window(self):
+        conn = make_conn()
+        film = add_media(conn, "Film", "program", 3600)
+        ad = add_media(conn, "Ad", "commercial", 30)
+        t = 1_700_000_000.0
+        rows = [(t, 3600, film, "program"), (t + 3600, 30, ad, "commercial"), (t + 3630, 3600, film, "program"),
+                (t + 7230, 3600, film, "program")]
+        for start, length, mid, kind in rows:
+            conn.execute("INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, batch_id) VALUES (?, ?, ?, ?, 't')",
+                         (start, start + length, mid, kind))
+        conn.commit()
+        starts = [e.start for e in timeline.programs_after(conn, t + 1, t + 7230)]
+        self.assertEqual(starts, [t + 3630])  # the ad is skipped; the program at the window's end is not included
+        self.assertEqual(len(timeline.programs_after(conn, t, limit=2)), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

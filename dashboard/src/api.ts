@@ -58,7 +58,7 @@ export interface Status {
   tz_offset_s: number;
   on_air: (Entry & { position: number }) | null;
   next_program: Entry | null;
-  up_next: Entry[];
+  later: Entry[];
   engine: EngineState | null;
   library: { counts: Partial<Record<Kind, number>>; unavailable: number };
   schedule: { coverage_end: number | null };

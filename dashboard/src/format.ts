@@ -33,6 +33,10 @@ export function hmsClock(ts: number, tz: number): string {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 }
 
+export function dayName(ts: number, tz: number): string {
+  return JS_DAYS[stationDate(ts, tz).getUTCDay()];
+}
+
 export function dayHm(ts: number, tz: number): string {
   return `${JS_DAYS[stationDate(ts, tz).getUTCDay()]} ${hm(ts, tz)}`;
 }

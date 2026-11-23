@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
@@ -24,6 +25,14 @@ from station.scheduling.generator import ScheduleGenerator
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 NEW_NOTES_CAP = 100   # most titles a single scan will write program notes for automatically
+LATER_HOURS = 6       # the On Air guide reaches to midnight, and always at least this far ahead
+LATER_MAX = 24        # most programs it lists
+
+
+def guide_until(now: float) -> float:
+    """End of the On Air guide window: the next local midnight, or LATER_HOURS ahead if that's later."""
+    midnight = (datetime.fromtimestamp(now) + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(midnight.timestamp(), now + LATER_HOURS * 3600)
 
 
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None) -> FastAPI:
@@ -43,7 +52,9 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         now = time.time()
         with db.session(cfg.db_path) as conn:
             current = timeline.entry_at(conn, now)
-            nxt = timeline.upcoming(conn, current.end if current else now, limit=16)
+            after = current.end if current else now
+            nxt = timeline.programs_after(conn, after, limit=1)
+            later = timeline.programs_after(conn, nxt[0].end, guide_until(now), limit=LATER_MAX) if nxt else []
             library = {r["kind"]: r["n"] for r in conn.execute(
                 "SELECT kind, COUNT(*) AS n FROM media WHERE available = 1 AND duration_s IS NOT NULL GROUP BY kind")}
             unavailable = conn.execute("SELECT COUNT(*) FROM media WHERE available = 0").fetchone()[0]
@@ -51,14 +62,15 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
 
         on_air = current.to_dict() | {"position": now - current.start} if current else None
         # Only real programs: a short clip used to plug a gap in a break isn't "the next program".
-        next_program = next((e.to_dict() for e in nxt if e.kind == "program"), None)
+        next_program = nxt[0].to_dict() if nxt else None
         return {
             "station": {"name": cfg.station.name, "channel": cfg.station.channel, "tagline": cfg.station.tagline},
             "server_time": now,
             "tz_offset_s": tz_offset(now),
             "on_air": on_air,
             "next_program": next_program,
-            "up_next": [e.to_dict() for e in nxt],
+            # The rest of today's programs after the next one; notes left out to keep this small.
+            "later": [e.to_dict() | {"info": None} for e in later],
             "engine": engine.snapshot() if engine else None,
             "library": {"counts": library, "unavailable": unavailable},
             "schedule": {"coverage_end": coverage_end},
