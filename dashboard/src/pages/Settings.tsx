@@ -36,6 +36,11 @@ function PicturePanel() {
   const timer = useRef<number>();
   const pending = useRef<Partial<Picture>>({});
   useEffect(() => { api.picture().then((s) => { setState(s); setDraft(s.settings); }); }, []);
+  // Keep "what Auto is doing now" and the measuring progress current; leave the controls alone.
+  useEffect(() => {
+    const id = window.setInterval(() => api.picture().then((s) => setState((old) => old && { ...s, settings: old.settings })), 10000);
+    return () => window.clearInterval(id);
+  }, []);
   if (!state || !draft) return null;
 
   const send = async () => {
@@ -62,6 +67,17 @@ function PicturePanel() {
         <span className="hint">Sends no color. On a black-and-white set this removes the fine shimmering dots along edges.</span>
       </div>
       <div className="field">
+        <span className="label">Auto picture</span>
+        <div><Segmented label="Auto picture" value={draft.auto ? "on" : "off"}
+                        options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                        onChange={(v) => change({ auto: v === "on" })} /></div>
+        <span className="hint">
+          Evens out each program from its own measured darks and brights, and sharpens HD sources less.
+          The settings below then fine-tune on top, for the TV itself.
+        </span>
+        <AutoStatus state={state} on={draft.auto} />
+      </div>
+      <div className="field">
         <span className="label">Sharpening</span>
         <div><Segmented label="Sharpening" value={String(draft.sharpen)} options={SHARPEN}
                         onChange={(v) => change({ sharpen: Number(v) })} /></div>
@@ -82,6 +98,22 @@ function PicturePanel() {
       <p className="dim small">Changes show on the TV within a second and are kept after restarts.</p>
     </Panel>
   );
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** What Auto is doing to the program on air right now, and how much of the library is measured. */
+function AutoStatus({ state, on }: { state: PictureState; on: boolean }) {
+  const { auto_now: a, measured: m } = state;
+  const progress = m.done < m.total ? ` · Measuring the library: ${m.done.toLocaleString()} of ${m.total.toLocaleString()}` : "";
+  let now = "Nothing on air to adjust.";
+  if (a && !a.measured) now = `${a.title}: not measured yet, shown as is.`;
+  else if (a) {
+    const parts = [`contrast ${signed(a.contrast)}`, `brightness ${signed(a.brightness)}`, `gamma ${signed(a.gamma)}`];
+    if (a.sharpen_scale < 1) parts.push(`sharpening ×${a.sharpen_scale}`);
+    now = `${a.title}: ${parts.join(", ")}`;
+  }
+  return <p className={`auto-status mono small ${on ? "" : "off"}`}>{on ? "Now" : "Would apply"} — {now}{progress}</p>;
 }
 
 const LABELS: Record<string, string> = {

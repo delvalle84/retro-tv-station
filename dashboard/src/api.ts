@@ -32,13 +32,23 @@ export interface Entry {
 
 export interface Picture {
   black_and_white: boolean;
+  auto: boolean;
   sharpen: number;
   contrast: number;
   brightness: number;
   gamma: number;
 }
 
-export interface PictureState { settings: Picture; defaults: Picture; live: boolean }
+/** The automatic correction for the program on air. */
+export interface AutoNow {
+  title: string; measured: boolean; contrast: number; brightness: number; gamma: number; sharpen_scale: number;
+}
+
+export interface PictureState {
+  settings: Picture; defaults: Picture; live: boolean;
+  auto_now: AutoNow | null;
+  measured: { done: number; total: number };
+}
 
 export interface EngineState {
   mode: "starting" | "on_air" | "slate" | "recovering" | "offline";

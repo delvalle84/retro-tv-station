@@ -96,6 +96,7 @@ def cmd_run(cfg: Config, args) -> int:
     import uvicorn
 
     from station.api.app import create_app
+    from station.library.levels import LevelsWorker
     from station.library.probe import ProbeToolMissing
     from station.library.scanner import scan_library
     from station.playout.engine import PlayoutEngine
@@ -116,6 +117,8 @@ def cmd_run(cfg: Config, args) -> int:
         cfg.playout, f"{cfg.station.name} · Channel {cfg.station.channel}", cfg.log_dir)
     engine = PlayoutEngine(cfg, player)
     engine.start()
+    levels = LevelsWorker(cfg.db_path, cfg.library.ffmpeg_path)   # measures picture levels for Auto
+    levels.start()
 
     host = args.host or cfg.web.host
     port = args.port or cfg.web.port
@@ -124,6 +127,7 @@ def cmd_run(cfg: Config, args) -> int:
         uvicorn.run(create_app(cfg, engine), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
+        levels.stop()
         engine.stop()
     return 0
 

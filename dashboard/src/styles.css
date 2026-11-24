@@ -320,6 +320,10 @@ main > .grid { display: grid; }
 .guide-link:hover { text-decoration: underline; }
 .lock { color: var(--orange); }
 
+.auto-status { margin: 8px 0 0; padding: 8px 10px; border-left: 2px solid var(--phos); background: var(--inset);
+  color: var(--text); overflow-wrap: anywhere; }
+.auto-status.off { border-left-color: var(--line-strong); color: var(--faint); }
+
 /* ---------- Status ---------- */
 
 .cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 2px; }

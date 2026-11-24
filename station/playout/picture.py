@@ -9,19 +9,30 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-# name -> (default, min, max). black_and_white is a switch; the rest are numbers.
+# name -> (default, min, max). black_and_white and auto are switches; the rest are numbers.
 FIELDS: dict[str, tuple[float, float, float]] = {
     "black_and_white": (0, 0, 1),   # no color signal: removes the color dot pattern on a black-and-white set
+    "auto": (0, 0, 1),              # correct each program from its measured levels; the sliders adjust on top
     "sharpen": (0.0, 0.0, 1.5),     # mpv's GPU unsharp mask, applied after scaling; 0.5 is noticeable
     "contrast": (0, -30, 30),
     "brightness": (0, -30, 30),
     "gamma": (0, -30, 30),          # lifts or deepens the mid-grays without moving black and white
 }
-DEFAULTS = {k: (bool(v[0]) if k == "black_and_white" else v[0]) for k, v in FIELDS.items()}
+SWITCHES = ("black_and_white", "auto")
+DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()}
+
+# Automatic adjustment. It aims every program at the same picture, but only part of the way
+# (STRENGTH), so a film that is dark on purpose stays darker than a bright sitcom.
+TARGET_WHITE = 0.96   # leave a little headroom: a CRT blooms on full white
+TARGET_MID = 0.42     # where the average brightness should land, 0 = black, 1 = white
+STRENGTH = 0.75       # share of the black/white correction applied
+GAMMA_STRENGTH = 0.5  # share of the mid-gray correction applied
+LIMITS = {"contrast": (-15, 45),"brightness": (-15, 15), "gamma": (-20, 20)}
 
 
 def clean(values: dict) -> dict:
@@ -30,7 +41,7 @@ def clean(values: dict) -> dict:
     for k, v in values.items():
         if k not in FIELDS:
             raise ValueError(f"Unknown picture setting {k!r}")
-        if k == "black_and_white":
+        if k in SWITCHES:
             out[k] = bool(v)
         else:
             _, lo, hi = FIELDS[k]
@@ -55,11 +66,55 @@ def save(path: Path, settings: dict) -> None:
     tmp.replace(path)
 
 
-def mpv_properties(settings: dict) -> dict:
+def _clamp(v: float, lo: float, hi: float) -> float:
+    return min(hi, max(lo, v))
+
+
+def auto_adjust(lo: float | None, hi: float | None, avg: float | None, height: int | None) -> dict:
+    """The correction for one program, in the same units as the sliders.
+
+    mpv computes out = c * x + b on the picture (0 = black, 1 = white), with contrast = (c - 1) * 100
+    and brightness = b * 100, then raises the result to 1 / 8**(gamma / 100). So stretching the
+    measured darkest/brightest parts to black/white is a contrast and a brightness, and moving the
+    average to TARGET_MID is a gamma.
+    """
+    out = {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": sharpen_scale(height)}
+    if lo is None or hi is None or avg is None:
+        return out
+    lo_n, hi_n, avg_n = ((min(235.0, max(16.0, v)) - 16) / 219 for v in (lo, hi, avg))
+    if hi_n - lo_n < 0.2:   # a nearly flat picture (title cards, a test pattern): leave it alone
+        return out
+    c = TARGET_WHITE / (hi_n - lo_n)
+    c = 1 + (c - 1) * STRENGTH
+    b = -lo_n * c * STRENGTH
+    contrast = _clamp((c - 1) * 100, *LIMITS["contrast"])
+    brightness = _clamp(b * 100, *LIMITS["brightness"])
+    c, b = 1 + contrast / 100, brightness / 100
+
+    gamma = 0.0
+    mid = c * avg_n + b
+    if 0.03 < mid < 0.97:
+        g = math.log(math.log(mid) / math.log(TARGET_MID)) / math.log(8) * 100
+        gamma = _clamp(g * GAMMA_STRENGTH, *LIMITS["gamma"])
+    out.update(contrast=round(contrast), brightness=round(brightness), gamma=round(gamma))
+    return out
+
+
+def sharpen_scale(height: int | None) -> float:
+    """Sharp HD sources need less sharpening on the CRT than soft SD ones."""
+    if not height or height <= 576:
+        return 1.0
+    return 0.6 if height <= 720 else 0.35
+
+
+def mpv_properties(settings: dict, auto: dict | None = None) -> dict:
+    """mpv properties for the settings. With Auto on, `auto` (from auto_adjust) is added to the
+    sliders, which then act as a fine-tune for the TV itself."""
+    a = auto if settings.get("auto") and auto else {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": 1.0}
     return {
         "saturation": -100 if settings["black_and_white"] else 0,
-        "sharpen": settings["sharpen"],
-        "contrast": settings["contrast"],
-        "brightness": settings["brightness"],
-        "gamma": settings["gamma"],
+        "sharpen": round(settings["sharpen"] * a["sharpen_scale"], 2),
+        "contrast": round(_clamp(settings["contrast"] + a["contrast"], -100, 100)),
+        "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
+        "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),
     }

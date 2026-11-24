@@ -40,6 +40,48 @@ class PictureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.engine.set_picture({"hue": 10})
 
+    def test_auto_corrects_each_program_and_not_the_test_card(self):
+        self.engine._player_ready = True
+        self.engine.set_picture({"auto": True, "contrast": 5})
+        dim = SimpleNamespace(title="Dim Film", luma_lo=40.0, luma_hi=170.0, luma_avg=70.0, height=480)
+        self.engine._set_picture_entry(dim)
+        got = self.engine.player.picture
+        auto = picture.auto_adjust(40.0, 170.0, 70.0, 480)
+        self.assertEqual(got["contrast"], 5 + auto["contrast"])   # the slider fine-tunes on top
+        self.assertGreater(got["contrast"], 5)
+        self.assertEqual(self.engine.picture_auto_now()["title"], "Dim Film")
+        self.engine._set_picture_entry(None)                      # slate: shown as it is
+        self.assertEqual(self.engine.player.picture["contrast"], 5)
+
+
+class AutoAdjustTest(unittest.TestCase):
+    def test_washed_out_dim_picture_is_stretched_and_lifted(self):
+        a = picture.auto_adjust(40, 170, 70, 480)
+        self.assertGreater(a["contrast"], 10)
+        self.assertLess(a["brightness"], 0)    # raised blacks pulled down to black
+        self.assertGreater(a["gamma"], 0)      # dark average lifted
+
+    def test_well_exposed_picture_is_nearly_untouched(self):
+        a = picture.auto_adjust(16, 235, 16 + 0.42 * 219, 480)
+        for k in ("contrast", "brightness", "gamma"):
+            self.assertLessEqual(abs(a[k]), 3, k)
+
+    def test_flat_or_unmeasured_pictures_are_left_alone(self):
+        for args in ((100, 120, 110, 480), (None, None, None, 480)):
+            a = picture.auto_adjust(*args)
+            self.assertEqual((a["contrast"], a["brightness"], a["gamma"]), (0, 0, 0))
+
+    def test_corrections_stay_within_limits(self):
+        a = picture.auto_adjust(120, 125.5 + 50, 121, 480)   # an extreme, very narrow picture
+        lo, hi = picture.LIMITS["contrast"]
+        self.assertTrue(lo <= a["contrast"] <= hi)
+
+    def test_hd_gets_less_sharpening_only_with_auto_on(self):
+        settings = picture.DEFAULTS | {"sharpen": 1.0}
+        auto = picture.auto_adjust(None, None, None, 1080)
+        self.assertEqual(picture.mpv_properties(settings, auto)["sharpen"], 1.0)
+        self.assertEqual(picture.mpv_properties(settings | {"auto": True}, auto)["sharpen"], 0.35)
+
 
 if __name__ == "__main__":
     unittest.main()

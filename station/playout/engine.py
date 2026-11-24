@@ -51,6 +51,7 @@ class PlayoutEngine:
 
         self._player_ready = False
         self._current: TimelineEntry | None = None
+        self._picture_entry: TimelineEntry | None = None   # the program the picture is corrected for
         self._current_key: object = _UNSET
         self._airing_id: int | None = None
         self._switched_at = 0.0
@@ -100,9 +101,26 @@ class PlayoutEngine:
         self._note("info", "Picture: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in picture.clean(update).items()))
         return settings
 
+    def picture_auto_now(self) -> dict | None:
+        """The automatic correction for what's on air: title, whether it's measured yet, and the amounts."""
+        with self._state_lock:
+            entry = self._picture_entry
+        if entry is None:
+            return None
+        measured = entry.luma_avg is not None
+        return {"title": entry.title, "measured": measured, **self._auto_for(entry)}
+
+    @staticmethod
+    def _auto_for(entry: TimelineEntry | None) -> dict | None:
+        if entry is None:
+            return None
+        return picture.auto_adjust(entry.luma_lo, entry.luma_hi, entry.luma_avg, entry.height)
+
     def _apply_picture(self, settings: dict | None = None) -> None:
+        with self._state_lock:
+            entry = self._picture_entry
         try:
-            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings()))
+            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings(), self._auto_for(entry)))
         except PlayerDied:
             raise
         except Exception as e:  # a picture setting must never take the station off the air
@@ -216,6 +234,7 @@ class PlayoutEngine:
             return
 
         offset = entry.offset_at(now)
+        self._set_picture_entry(entry)   # before play, so the first frame already has its correction
         self.player.play(entry.path, offset)
         self._set_mode("on_air")
         cur = conn.execute(
@@ -266,7 +285,16 @@ class PlayoutEngine:
             conn.commit()
         self._slate("Technical difficulties")
 
+    def _set_picture_entry(self, entry: TimelineEntry | None) -> None:
+        """Re-apply the picture for a new program (or the slate, with entry None) when Auto is on."""
+        with self._state_lock:
+            changed = self._picture_entry != entry
+            self._picture_entry = entry
+        if changed and self.picture_settings().get("auto"):
+            self._apply_picture()
+
     def _slate(self, subtitle: str | None) -> None:
+        self._set_picture_entry(None)   # the test card is shown as it is
         image = self.cfg.playout.standby_image
         if image and os.path.isfile(image):
             # The test card speaks for itself: no caption. The reason is in the transmitter log.

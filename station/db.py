@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (
@@ -148,6 +148,15 @@ MIGRATIONS: dict[int, str] = {
     -- Written by tools/write_media_info.py; separate from the owner's own notes.
     ALTER TABLE media ADD COLUMN info TEXT;
     ALTER TABLE media ADD COLUMN info_source TEXT;   -- e.g. the model that wrote it, or 'user'
+    """,
+    5: """
+    -- Picture levels measured from sample frames, for the CRT's automatic picture adjustment.
+    -- Luma code values (16 = video black, 235 = video white). levels_at is set even when measuring
+    -- failed (levels stay NULL), so a bad file isn't retried on every pass.
+    ALTER TABLE media ADD COLUMN luma_lo REAL;    -- darkest 1% of the picture
+    ALTER TABLE media ADD COLUMN luma_hi REAL;    -- brightest 1%
+    ALTER TABLE media ADD COLUMN luma_avg REAL;
+    ALTER TABLE media ADD COLUMN levels_at REAL;
     """,
 }
 

@@ -48,6 +48,11 @@ own episode page, not the series' all-seasons list (long lists get cut off). Wik
 for many long-running shows, e.g. search "<series> season <n>" and fetch it; if there is none, use the \
 season's section of a "List of ... episodes" page, or IMDb, TV Tango or a fan wiki.
 
+Theatrical short series (The Three Stooges, cartoons, serials) have no season pages: their lists give only \
+titles and dates. For those, and whenever the season page has no plots, look up each titled episode on its \
+own page instead, e.g. search "<episode title> <year> short" and fetch its Wikipedia article. Spend your \
+searches on the episodes, not on more list pages.
+
 Match each item by season and episode number (in original airing order). Some files have no episode title, \
 only a number: match those by number alone. When a file does have a title and it disagrees with the number, \
 trust the title.
@@ -213,8 +218,10 @@ class InfoWriter:
             for _ in range(4):
                 resp = client.messages.create(
                     model=MODEL, max_tokens=12000, system=LOOKUP_SYSTEM, messages=messages,
-                    tools=[{"type": "web_search_20260209", "name": "web_search", "max_uses": 3},
-                           {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 3}],
+                    # 3 of each wasn't always enough to get from a search to a page with the plots, and
+                    # theatrical shorts need one fetch per episode page.
+                    tools=[{"type": "web_search_20260209", "name": "web_search", "max_uses": 5},
+                           {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 8}],
                     extra_body={"output_config": {"effort": "low"}})
                 self._count(resp)
                 if resp.stop_reason == "pause_turn":     # the server-side tool loop paused; let it carry on

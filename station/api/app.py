@@ -102,18 +102,25 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         engine.request_restart()
         return {"ok": True}
 
+    def picture_state(settings: dict) -> dict:
+        with db.session(cfg.db_path) as conn:
+            done, total = conn.execute(
+                "SELECT COUNT(levels_at), COUNT(*) FROM media WHERE available = 1 AND duration_s > 0").fetchone()
+        return {"settings": settings, "defaults": picture.DEFAULTS, "live": engine is not None,
+                "auto_now": engine.picture_auto_now() if engine else None,
+                "measured": {"done": done, "total": total}}
+
     @app.get("/api/picture")
     def get_picture():
         """CRT picture adjustments; changes apply live to the feed."""
-        return {"settings": engine.picture_settings() if engine else picture.load(cfg.data_dir / "picture.json"),
-                "defaults": picture.DEFAULTS, "live": engine is not None}
+        return picture_state(engine.picture_settings() if engine else picture.load(cfg.data_dir / "picture.json"))
 
     @app.put("/api/picture")
     def put_picture(body: dict = Body(...)):
         if engine is None:
             raise HTTPException(status_code=409, detail="Playout engine is not running")
         try:
-            return {"settings": engine.set_picture(body), "defaults": picture.DEFAULTS, "live": True}
+            return picture_state(engine.set_picture(body))
         except (ValueError, TypeError) as e:
             raise HTTPException(status_code=422, detail=str(e))
 
@@ -132,6 +139,15 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "web": vars(cfg.web),
             "storage": {"data_dir": str(cfg.data_dir), "db_bytes": db_size},
         }
+
+    @app.middleware("http")
+    async def fresh_dashboard(request, call_next):
+        """The page must be re-checked after an update, or a browser keeps running the old dashboard.
+        Its scripts and styles have content hashes in their names, so those can be cached."""
+        response = await call_next(request)
+        if request.url.path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     if (WEB_DIR / "index.html").exists():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="dashboard")
