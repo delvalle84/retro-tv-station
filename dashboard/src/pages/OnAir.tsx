@@ -35,27 +35,29 @@ function NowPlaying() {
   const tech = [
     on.width && on.height ? `${on.width}×${on.height}` : null, on.video_codec, on.audio_codec,
     `Entry #${on.id}`, on.media_id ? `Media #${on.media_id}` : null,
-  ].filter(Boolean).join("  ·  ");
+  ].filter(Boolean) as string[];
 
   return (
     <Panel num="01" title="Now Playing" className="now" aside={on.block ?? "—"}>
       <div className="now-layout">
-        <div className="monitor" aria-hidden={on.media_id == null}>
-          {on.media_id != null ? <Thumb mediaId={on.media_id} alt="" /> : <StandbyCard />}
-          <svg className="reticle" viewBox="0 0 100 75" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M6 10h8M10 6v8M86 10h8M90 6v8M86 65h8M90 61v8" />
-          </svg>
-          <span className="monitor-tag mono">{on.locked ? "MANUAL" : "LIVE"}</span>
+        <div className="monitor-col">
+          <div className="monitor" aria-hidden={on.media_id == null}>
+            {on.media_id != null ? <Thumb mediaId={on.media_id} alt="" /> : <StandbyCard />}
+            <svg className="reticle" viewBox="0 0 100 75" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M6 10h8M10 6v8M86 10h8M90 6v8M86 65h8M90 61v8" />
+            </svg>
+            <span className="monitor-tag mono">{on.locked ? "MANUAL" : "LIVE"}</span>
+          </div>
+          <div className="tech mono">{tech.map((t) => <span key={t}>{t}</span>)}</div>
         </div>
         <div className="now-main">
           <div className="kind-row">
-            <span className="kind">
-              {KIND_LABEL[on.kind]}{on.series_title ? ` · ${on.series_title} ${episodeLabel(on)}` : ""}{on.year ? ` · ${on.year}` : ""}
-            </span>
+            <span className="kind">{KIND_LABEL[on.kind]}{!on.series_title && on.year ? ` · ${on.year}` : ""}</span>
             <span className="window mono">{hm(on.start, tz)} → {hm(on.end, tz)}</span>
           </div>
-          <h1 className="title">{on.title}</h1>
-          {on.info && <p className="synopsis">{on.info}</p>}
+          <h1 className={on.series_title ? "title has-episode" : "title"}>{on.series_title ?? on.title}</h1>
+          {on.series_title && <div className="episode mono">{subline(on)}</div>}
+          {on.info && <p className="synopsis">{synopsis(on)}</p>}
           <div className="meter" role="progressbar" aria-label="Broadcast progress"
                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <div className="meter-fill" style={{ width: `calc(${pct.toFixed(2)}% - 4px)` }} />
@@ -65,10 +67,9 @@ function NowPlaying() {
             <div className="readout"><span className="label">Remaining</span><span className="value mono">{hms(on.duration - elapsed)}</span></div>
             <div className="readout"><span className="label">Slot length</span><span className="value mono">{hms(on.duration)}</span></div>
           </div>
+          {on.reason && <p className="reason"><span className="label">Why this is on</span>{on.reason}</p>}
         </div>
       </div>
-      {on.reason && <p className="reason"><span className="label">Why this is on</span>{on.reason}</p>}
-      <div className="tech mono">{tech}</div>
     </Panel>
   );
 }
@@ -92,9 +93,9 @@ function UpNext() {
       <div className="feature">
         <span className="label">Next program</span>
         <div className="feature-time mono">{nxt ? `${dayHm(nxt.start, tz)} · ${dur(nxt.duration)}` : "--:--"}</div>
-        <div className="feature-title">{nxt ? nxt.title : "Nothing scheduled"}</div>
-        {nxt?.series_title && <div className="dim mono small">{nxt.series_title} {episodeLabel(nxt)}</div>}
-        {nxt?.info && <p className="synopsis clamp">{nxt.info}</p>}
+        <div className="feature-title">{nxt ? nxt.series_title ?? nxt.title : "Nothing scheduled"}</div>
+        {nxt && subline(nxt) && <div className="dim mono small">{subline(nxt)}</div>}
+        {nxt?.info && <p className="synopsis clamp">{synopsis(nxt)}</p>}
       </div>
       {s.later.length > 0 && <div className="label later-head">Later on {s.station.name}</div>}
       <ol className="rundown">
@@ -122,6 +123,20 @@ function UpNext() {
 function subline(e: Entry): string {
   if (!e.series_title) return e.year ? String(e.year) : "";
   return [episodeLabel(e), episodeTitle(e.title, e.series_title)].filter(Boolean).join(" · ");
+}
+
+/** The program notes without a leading "Episode Title: " that repeats the heading just above them. */
+function synopsis(e: Entry): string {
+  const info = (e.info ?? "").trim();
+  const colon = info.indexOf(":");
+  if (colon <= 0 || colon > 120) return info;
+  const norm = (s: string) => s.toLowerCase().replace(/["'“”‘’]/g, "").replace(/\s+/g, " ").trim();
+  const lead = norm(info.slice(0, colon));
+  const names = [e.title, e.series_title, e.series_title ? episodeTitle(e.title, e.series_title) : null]
+    .filter((n): n is string => !!n).map(norm);
+  if (!names.includes(lead)) return info;
+  const rest = info.slice(colon + 1).trim();
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
 /** "The Munsters S01E04 Rock-A-Bye Munster" -> "Rock-A-Bye Munster": the title without the show name or episode code. */
