@@ -7,7 +7,6 @@ import { LibraryPage } from "./pages/Library";
 import { BlocksPage } from "./pages/Blocks";
 import { SettingsPage } from "./pages/Settings";
 import { DirectorPage } from "./pages/Director";
-import { HomePage } from "./pages/Home";
 
 // Simple line icons, drawn on a 24x24 grid and stroked with the tab's text color.
 const ICONS: Record<string, string> = {
@@ -28,13 +27,11 @@ const ROUTES = [
   { id: "settings", label: "Settings", page: SettingsPage },
 ] as const;
 
-// "home" is the test splash page at "/" (no hash); it renders on its own, without the masthead.
-type RouteId = (typeof ROUTES)[number]["id"] | "home";
+type RouteId = (typeof ROUTES)[number]["id"];
 
 function useHashRoute(): RouteId {
   const read = (): RouteId => {
     const id = window.location.hash.replace(/^#\/?/, "").split("?")[0];
-    if (id === "" || id === "home") return "home";
     return (ROUTES.find((r) => r.id === id)?.id ?? "onair") as RouteId;
   };
   const [route, setRoute] = useState<RouteId>(read);
@@ -65,13 +62,13 @@ function Masthead({ route }: { route: RouteId }) {
   return (
     <header className="masthead">
       <div className="ident">
-        <a className="logo" href="#/" title="Home">
+        <div className="logo">
           <span className="stripes" aria-hidden="true"><i /><i /><i /></span>
           <div>
             <div className="callsign">{status?.station.name ?? "—"}</div>
             <span className="tagline">{status?.station.tagline}</span>
           </div>
-        </a>
+        </div>
       </div>
       <nav className="tabs" aria-label="Sections">
         {ROUTES.map((r) => (
@@ -96,7 +93,6 @@ function Masthead({ route }: { route: RouteId }) {
 
 export function App() {
   const route = useHashRoute();
-  if (route === "home") return <HomePage />;
   const Page = ROUTES.find((r) => r.id === route)!.page;
   return (
     <div className="console">
