@@ -1,0 +1,116 @@
+/* Alternate theme, served at /alt: stephen-delvalle.com in dark mode.
+   Flat near-black surfaces, warm off-white ink, one hot orange accent, Inter Tight set uppercase for display
+   and IBM Plex Mono for anything measured. main.tsx sets data-theme="alt" on <html> under /alt.
+
+   Specificity: the tokens use html[data-theme] so they beat styles.css's :root but lose to
+   :root[data-phosphor] (the Green/White choice in Settings still works). Every other rule wraps the scope in
+   :where(), which adds no specificity, so each override ties with the rule it replaces and wins only by
+   coming later. That keeps styles.css's own cascade (e.g. .segmented button over button:hover) intact. */
+
+html[data-theme="alt"] {
+  --bg: #0d0d0e;
+  --bg-texture: transparent;
+  --panel: #131315;
+  --panel-head: #131315;
+  --inset: #0a0a0b;
+  --tile: #1a1a1c;
+  --tile-hover: #222225;
+  --raised-top: #1a1a1c;
+  --raised-bottom: #1a1a1c;
+  --line: #2a2a2d;
+  --line-strong: #3d3d42;
+  --cream: #f2efe9;
+  --text: #d9d5ce;
+  --dim: #8a867d;
+  --faint: #5f5c56;
+  --phos: #ff4b14;
+  --phos-deep: #d63a0a;
+  --on-phos: #111111;
+  --glow: transparent;
+  --glow-soft: transparent;
+  --orange: #ff8a1f;
+  --red: #ff4b14;
+  --teal: #3b5bff;
+  --display: "Helvetica Neue", "Inter Tight", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius: 3px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+:where(html[data-theme="alt"]) body {
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Surfaces: flat panels with hairline borders. */
+:where(html[data-theme="alt"]) .masthead,
+:where(html[data-theme="alt"]) .panel { background: var(--panel); box-shadow: none; }
+:where(html[data-theme="alt"]) .panel-head { background: transparent; }
+:where(html[data-theme="alt"]) .toast,
+:where(html[data-theme="alt"]) .drawer { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.7); }
+:where(html[data-theme="alt"]) .drawer-scrim { background: rgba(5, 5, 6, 0.7); }
+:where(html[data-theme="alt"]) .monitor {
+  box-shadow: inset 0 0 0 8px #0a0a0b, inset 0 0 30px rgba(0, 0, 0, 0.9), 0 0 0 4px #1a1a1c, 0 0 0 5px #000, 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Display type: no condensing, skewing or italics; bold uppercase with the portfolio's negative tracking. */
+:where(html[data-theme="alt"]) :is(.callsign, .lamp-label, .title, .feature-title, .empty-title, .drawer-head h2, .card-title, .setup-lead) {
+  font-stretch: 100%; font-style: normal; text-shadow: none;
+}
+:where(html[data-theme="alt"]) .callsign {
+  transform: none; font-weight: 700; font-size: clamp(30px, 3vw, 40px); letter-spacing: -0.02em; line-height: 1; text-transform: uppercase;
+}
+:where(html[data-theme="alt"]) .title { font-weight: 700; letter-spacing: -0.045em; line-height: 0.98; text-transform: uppercase; }
+:where(html[data-theme="alt"]) :is(.feature-title, .card-title, .drawer-head h2, .empty-title) { letter-spacing: -0.01em; text-transform: uppercase; }
+:where(html[data-theme="alt"]) .tagline { font-family: var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.12em; }
+:where(html[data-theme="alt"]) .lamp-label { font-family: var(--mono); font-size: 14px; letter-spacing: 0.08em; }
+:where(html[data-theme="alt"]) .block-notes,
+:where(html[data-theme="alt"]) ::placeholder { font-style: normal; }
+
+/* The three ID stripes become the portfolio's accent colors, upright. */
+:where(html[data-theme="alt"]) .stripes { transform: none; }
+:where(html[data-theme="alt"]) .stripes i:nth-child(1) { background: var(--phos); }
+:where(html[data-theme="alt"]) .stripes i:nth-child(2) { background: var(--orange); }
+:where(html[data-theme="alt"]) .stripes i:nth-child(3) { background: var(--teal); }
+
+/* Live accents stay flat: color carries "live", not glow. */
+:where(html[data-theme="alt"]) :is(.clock, .readout .value, .slashes, .lamp-channel b) { text-shadow: none; }
+:where(html[data-theme="alt"]) .clock { color: var(--cream); }
+:where(html[data-theme="alt"]) .lamp { background: #2a1a14; }
+:where(html[data-theme="alt"]) .lamp-module[data-mode="on_air"] {
+  border-color: rgba(255, 75, 20, 0.45); background: linear-gradient(rgba(255, 75, 20, 0.1), rgba(255, 75, 20, 0.03)), var(--inset);
+}
+:where(html[data-theme="alt"]) .lamp-module[data-mode="on_air"] .lamp { box-shadow: 0 0 0 3px rgba(255, 75, 20, 0.25); }
+:where(html[data-theme="alt"]) .lamp-module[data-mode="on_air"] .lamp-label { color: var(--red); text-shadow: none; }
+:where(html[data-theme="alt"]) .monitor-tag,
+:where(html[data-theme="alt"]) .now-line,
+:where(html[data-theme="alt"]) .cell dd.ok::before { box-shadow: none; }
+:where(html[data-theme="alt"]) .feature { background: var(--phos); box-shadow: none; }
+:where(html[data-theme="alt"]) .meter-fill { background: var(--phos); }
+:where(html[data-theme="alt"]) .reason { background: rgba(59, 91, 255, 0.06); }
+:where(html[data-theme="alt"]) .badge.warn { border-color: rgba(255, 138, 31, 0.5); }
+:where(html[data-theme="alt"]) .gridline { border-top-color: rgba(61, 61, 66, 0.55); }
+:where(html[data-theme="alt"]) .gridline.half { border-top-color: rgba(42, 42, 45, 0.7); }
+:where(html[data-theme="alt"]) .g-item.on-air { box-shadow: inset 4px 0 0 var(--block, var(--phos)); }
+:where(html[data-theme="alt"]) .g-item.locked { background-image: linear-gradient(135deg, rgba(255, 138, 31, 0.12), transparent 40%); }
+:where(html[data-theme="alt"]) .g-break { background: repeating-linear-gradient(135deg, rgba(138, 134, 125, 0.2) 0 3px, transparent 3px 7px); }
+
+/* Tabs: the current one is a solid accent pill, like the current link in the portfolio's sidebar. */
+:where(html[data-theme="alt"]) .tabs a { transition: background-color .2s var(--ease), color .2s var(--ease); }
+:where(html[data-theme="alt"]) .tabs a:hover { background-color: var(--tile); }
+:where(html[data-theme="alt"]) .tabs a.on { --b: transparent; color: var(--on-phos); background-color: var(--phos); text-shadow: none; }
+:where(html[data-theme="alt"]) .tabs a.on svg { filter: none; }
+
+/* Buttons: flat, mono, uppercase. Primary is solid accent. */
+:where(html[data-theme="alt"]) button {
+  font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.04em;
+  background: var(--tile); border-bottom-color: var(--line-strong); box-shadow: none;
+  transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
+}
+:where(html[data-theme="alt"]) button:hover { border-color: var(--dim); color: var(--cream); background: var(--tile-hover); }
+:where(html[data-theme="alt"]) button.primary { background: var(--phos); font-weight: 600; box-shadow: none; }
+:where(html[data-theme="alt"]) button.primary:hover { color: var(--on-phos); background: var(--phos); filter: brightness(1.12); }
+:where(html[data-theme="alt"]) button.attention { box-shadow: 0 0 0 1px rgba(255, 138, 31, 0.3); }
+:where(html[data-theme="alt"]) button.ghost:hover { color: var(--phos); background: transparent; border-color: transparent; }
+:where(html[data-theme="alt"]) button.link-button:hover { background: none; }

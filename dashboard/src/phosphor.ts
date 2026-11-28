@@ -1,9 +1,11 @@
-// Display phosphor ("amber" is the default, now the portfolio orange): the accent color for whatever is live or selected, like the tube color of an old monitor.
+// Display phosphor: the accent color for whatever is live or selected, like the tube color of an old monitor.
 // Saved per browser, so a phone and a laptop can each have their own.
 
 export type Phosphor = "amber" | "green" | "white";
+// Under /alt the default phosphor is the theme's orange rather than amber.
+const altTheme = /^\/alt\/?$/.test(window.location.pathname);
 export const PHOSPHORS: { value: Phosphor; label: string }[] = [
-  { value: "amber", label: "Orange" }, { value: "green", label: "Green" }, { value: "white", label: "White" },
+  { value: "amber", label: altTheme ? "Orange" : "Amber" }, { value: "green", label: "Green" }, { value: "white", label: "White" },
 ];
 
 const KEY = "wrtv.phosphor";

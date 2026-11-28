@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db
@@ -147,11 +147,17 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         """The page must be re-checked after an update, or a browser keeps running the old dashboard.
         Its scripts and styles have content hashes in their names, so those can be cached."""
         response = await call_next(request)
-        if request.url.path in ("/", "/index.html"):
+        if request.url.path in ("/", "/index.html", "/alt", "/alt/"):
             response.headers["Cache-Control"] = "no-cache"
         return response
 
     if (WEB_DIR / "index.html").exists():
+        # /alt is the same dashboard in its alternate theme; the page picks the theme from its path.
+        @app.get("/alt", include_in_schema=False)
+        @app.get("/alt/", include_in_schema=False)
+        def alt_dashboard():
+            return FileResponse(WEB_DIR / "index.html")
+
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="dashboard")
     else:
         @app.get("/", response_class=HTMLResponse)
