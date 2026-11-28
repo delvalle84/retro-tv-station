@@ -103,7 +103,7 @@ main > .grid { display: grid; }
 .masthead .lamp-module { grid-area: lamp; }
 .masthead .clock-module { grid-area: clock; }
 
-.logo { display: flex; align-items: center; gap: var(--s16); }
+.logo { display: flex; align-items: center; gap: var(--s16); color: inherit; text-decoration: none; }
 .stripes { display: flex; gap: var(--s4); transform: skewX(-18deg); flex: none; }
 .stripes i { display: block; width: clamp(8px, 0.9vw, 11px); height: clamp(36px, 3.6vw, 46px); border-radius: 1px; }
 .stripes i:nth-child(1) { background: var(--orange); }
