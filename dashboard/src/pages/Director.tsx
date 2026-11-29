@@ -97,80 +97,84 @@ export function DirectorPage() {
 
   return (
     <div className="director-page">
-      <Panel num="01" title="Programming Director" className="director-console"
-             aside={<span className="mono">{status ? `${status.model} · ${status.effort}` : "…"}</span>}>
-        <div className="director-log" aria-live="polite">
-          {items.length === 0 && !busy && (
-            <div className="director-empty">
-              <div className="empty-title">Tell the director what you want on the air.</div>
-              <p className="dim">It builds blocks, curates collections, tags and holds programs, and explains every decision.
-                It never touches playback timing, and the station keeps broadcasting if it goes offline.</p>
+      <div className="director-main">
+        <Panel num="01" title="Programming Director" className="director-console"
+               aside={<span className="mono">{status ? `${status.model} · ${status.effort}` : "…"}</span>}>
+          <div className="director-log" aria-live="polite">
+            {items.length === 0 && !busy && (
+              <div className="director-empty">
+                <div className="empty-title">Tell the director what you want on the air.</div>
+                <p className="dim">It builds blocks, curates collections, tags and holds programs, and explains every decision.
+                  It never touches playback timing, and the station keeps broadcasting if it goes offline.</p>
+              </div>
+            )}
+            {items.map((it, i) => {
+              if (it.type === "user") {
+                return <div key={i} className="d-user"><span className="d-who mono">OWNER {hmsClock(it.ts, tz)}</span><p>{it.text}</p></div>;
+              }
+              if (it.type === "assistant") {
+                return <div key={i} className="d-assistant"><span className="d-who mono">DIRECTOR</span>
+                  {it.text.split(/\n{2,}/).map((p, j) => <p key={j}>{rich(p)}</p>)}</div>;
+              }
+              return (
+                <div key={i} className={`d-action mono ${it.pending ? "pending" : it.ok ? "ok" : "fail"}`}>
+                  <span className="glyph" aria-hidden="true">{it.pending ? "◌" : it.ok ? "▸" : "✕"}</span>
+                  <span>{it.summary}</span>
+                </div>
+              );
+            })}
+            {thinking && <div className="d-action mono pending"><span className="glyph spin" aria-hidden="true">◌</span><span>Working…</span></div>}
+            <div ref={logEnd} />
+          </div>
+
+          <div className="suggestions" aria-label="Example requests">
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" className="chip-toggle" disabled={busy} onClick={() => send(s)}>{s}</button>
+            ))}
+          </div>
+          <form className="director-input" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+            <textarea rows={2} value={draft} placeholder="e.g. Sunday afternoons should be space exploration documentaries"
+                      onChange={(e) => setDraft(e.target.value)} disabled={busy} aria-label="Request for the director"
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }} />
+            <button type="submit" className="primary" disabled={busy || !draft.trim()}>{busy ? "Working…" : "Transmit"}</button>
+          </form>
+          {conv && conv.tokens.input + conv.tokens.output > 0 && (
+            <div className="dim small mono token-line">
+              This conversation: {(conv.tokens.input / 1000).toFixed(1)}k in · {(conv.tokens.cache_read / 1000).toFixed(1)}k cached · {(conv.tokens.output / 1000).toFixed(1)}k out
             </div>
           )}
-          {items.map((it, i) => {
-            if (it.type === "user") {
-              return <div key={i} className="d-user"><span className="d-who mono">OWNER {hmsClock(it.ts, tz)}</span><p>{it.text}</p></div>;
-            }
-            if (it.type === "assistant") {
-              return <div key={i} className="d-assistant"><span className="d-who mono">DIRECTOR</span>
-                {it.text.split(/\n{2,}/).map((p, j) => <p key={j}>{rich(p)}</p>)}</div>;
-            }
-            return (
-              <div key={i} className={`d-action mono ${it.pending ? "pending" : it.ok ? "ok" : "fail"}`}>
-                <span className="glyph" aria-hidden="true">{it.pending ? "◌" : it.ok ? "▸" : "✕"}</span>
-                <span>{it.summary}</span>
-              </div>
-            );
-          })}
-          {thinking && <div className="d-action mono pending"><span className="glyph spin" aria-hidden="true">◌</span><span>Working…</span></div>}
-          <div ref={logEnd} />
+        </Panel>
+        <div className="director-pair">
+          <Panel num="03" title="Conversations" aside={<button type="button" className="small" onClick={newConversation} disabled={busy}>New</button>}>
+            {history.length === 0 ? <p className="dim small">No conversations yet.</p> : (
+              <ul className="conv-list">
+                {history.map((h) => (
+                  <li key={h.conversation_id}>
+                    <button type="button" className={h.conversation_id === convId ? "on" : ""} onClick={() => open(h.conversation_id)}>
+                      <span className="conv-title">{h.first ?? "Untitled"}</span>
+                      <span className="mono dim small">{relDays(h.updated, now)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel num="04" title="Changes made">
+            {actions.length === 0 ? <p className="dim small">The director hasn't changed anything yet.</p> : (
+              <ol className="audit mono">
+                {actions.map((a, i) => (
+                  <li key={i} className={a.ok ? "" : "fail"}>
+                    <span className="dim">{relDays(a.created_at, now)}</span><span>{a.summary}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
         </div>
-
-        <div className="suggestions" aria-label="Example requests">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" className="chip-toggle" disabled={busy} onClick={() => send(s)}>{s}</button>
-          ))}
-        </div>
-        <form className="director-input" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-          <textarea rows={2} value={draft} placeholder="e.g. Sunday afternoons should be space exploration documentaries"
-                    onChange={(e) => setDraft(e.target.value)} disabled={busy} aria-label="Request for the director"
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }} />
-          <button type="submit" className="primary" disabled={busy || !draft.trim()}>{busy ? "Working…" : "Transmit"}</button>
-        </form>
-        {conv && conv.tokens.input + conv.tokens.output > 0 && (
-          <div className="dim small mono token-line">
-            This conversation: {(conv.tokens.input / 1000).toFixed(1)}k in · {(conv.tokens.cache_read / 1000).toFixed(1)}k cached · {(conv.tokens.output / 1000).toFixed(1)}k out
-          </div>
-        )}
-      </Panel>
+      </div>
 
       <div className="director-side">
         <MeetingsPanel busy={busy} onOpen={(id) => { open(id); wasBusy.current = true; setTimeout(poll, 300); }} />
-        <Panel num="03" title="Conversations" aside={<button type="button" className="small" onClick={newConversation} disabled={busy}>New</button>}>
-          {history.length === 0 ? <p className="dim small">No conversations yet.</p> : (
-            <ul className="conv-list">
-              {history.map((h) => (
-                <li key={h.conversation_id}>
-                  <button type="button" className={h.conversation_id === convId ? "on" : ""} onClick={() => open(h.conversation_id)}>
-                    <span className="conv-title">{h.first ?? "Untitled"}</span>
-                    <span className="mono dim small">{relDays(h.updated, now)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <Panel num="04" title="Changes made">
-          {actions.length === 0 ? <p className="dim small">The director hasn't changed anything yet.</p> : (
-            <ol className="audit mono">
-              {actions.map((a, i) => (
-                <li key={i} className={a.ok ? "" : "fail"}>
-                  <span className="dim">{relDays(a.created_at, now)}</span><span>{a.summary}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
       </div>
     </div>
   );
