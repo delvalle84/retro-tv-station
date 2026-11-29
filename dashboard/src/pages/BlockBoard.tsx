@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
 import { subline, synopsis } from "./OnAir";
+import { getBoardMode, setBoardMode, type BoardMode } from "../boardMode";
 import { useStation, useTick } from "../station";
 
 /** Today's weekday in the blocks' numbering (Mon = 0). */
@@ -157,6 +158,27 @@ export function BlockBoard() {
   );
 }
 
+const MODES: { value: BoardMode; label: string; icon: string }[] = [
+  { value: "auto", label: "Match device", icon: "M4 5h16v11H4zM9 20h6M12 16v4" },
+  { value: "light", label: "Light", icon: "M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8" },
+  { value: "dark", label: "Dark", icon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" },
+];
+
+/** Auto / Light / Dark for the board look. */
+function ModeSwitch() {
+  const [mode, setMode] = useState<BoardMode>(getBoardMode);
+  return (
+    <div className="bb-mode" role="group" aria-label="Appearance">
+      {MODES.map((m) => (
+        <button key={m.value} type="button" aria-pressed={mode === m.value} aria-label={m.label} title={m.label}
+                onClick={() => { setMode(m.value); setBoardMode(m.value); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The /board frame: logo, a pill for every section, what's on (away from On Air), and the station clock. */
 export function BoardShell({ route, routes, icons, children }: {
   route: string; routes: readonly { id: string; label: string }[]; icons: Record<string, string>; children: ReactNode;
@@ -195,6 +217,7 @@ export function BoardShell({ route, routes, icons, children }: {
             <span className="bb-mini__title">{on ? showName(on) : status ? "Off the air" : "Connecting…"}</span>
           </a>
         )}
+        <ModeSwitch />
         <div className="bb-time">
           <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>
           <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>

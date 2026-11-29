@@ -21,10 +21,53 @@ html[data-theme="board"] {
   --bb-accent: #ff6a13;
   --bb-on-accent: #141414;
   --bb-still: #1d1d1f;
+  --bb-well: #ffffff;
+  --bb-inset: #f0eee9;
+  --bb-tile: #efede8;
+  --bb-tile-hover: #e6e3dd;
+  --bb-faint: #9a968e;
+  --bb-accent-deep: #d9550a;
+  --bb-orange: #c2410c;
+  --bb-red: #e5370f;
+  --bb-teal: #2f4fd6;
+  --bb-green: #1f8f4e;
+  --bb-scrim: rgba(20, 20, 20, 0.28);
+  --bb-toast-error: #ffb08a;
   --bb-sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --bb-mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace;
   --bb-ease: cubic-bezier(.2, .7, .2, 1);
   color-scheme: light;
+}
+/* Dark mode: the same board at night. boardMode.ts sets data-board-mode="dark" when the viewer picks Dark,
+   or picks Auto on a device set to dark. Paper turns to soft black, ink to warm off-white; orange stays. */
+html[data-theme="board"][data-board-mode="dark"] {
+  --bb-page: #0b0b0c;
+  --bb-frame: #131315;
+  --bb-card: #19191b;
+  --bb-ink: #f2efe9;
+  --bb-ink-2: #c9c5bd;
+  --bb-muted: #8f8b82;
+  --bb-line: #2a2a2d;
+  --bb-line-strong: #3d3d42;
+  --bb-chip: #242427;
+  --bb-track: #2e2e31;
+  --bb-past: #77746d;
+  --bb-accent: #ff6a13;
+  --bb-on-accent: #141414;
+  --bb-still: #0e0e0f;
+  --bb-well: #101012;
+  --bb-inset: #161618;
+  --bb-tile: #1f1f22;
+  --bb-tile-hover: #28282c;
+  --bb-faint: #6b6862;
+  --bb-accent-deep: #ff8a3d;
+  --bb-orange: #ff8a3d;
+  --bb-red: #ff5a33;
+  --bb-teal: #7b8fff;
+  --bb-green: #4cd27e;
+  --bb-scrim: rgba(0, 0, 0, 0.55);
+  --bb-toast-error: #c2410c;
+  color-scheme: dark;
 }
 html[data-theme="board"] body { background: var(--bb-page); }
 
@@ -86,8 +129,17 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-mini .bb-label { display: inline-flex; align-items: center; gap: 8px; color: var(--bb-accent); font-weight: 600; }
 .bb-mini .bb-dot { width: 8px; height: 8px; }
 .bb-mini__title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-mini + .bb-time { margin-left: 0; padding-left: 24px; border-left: 2px solid var(--bb-ink); }
-.bb-time { display: grid; gap: 4px; margin-left: auto; text-align: right; }
+.bb-time { display: grid; gap: 4px; text-align: right; }
+.bb-mode + .bb-time { padding-left: 24px; border-left: 2px solid var(--bb-ink); }
+/* Appearance switch: Auto / Light / Dark. */
+.bb-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--bb-chip); }
+.bb-mode button {
+  display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--bb-muted); box-shadow: none; cursor: pointer;
+}
+.bb-mode button:hover { background: var(--bb-line); color: var(--bb-ink); }
+.bb-mode button[aria-pressed="true"] { background: var(--bb-frame); color: var(--bb-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.bb-mode svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .bb-time__clock { font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* ---------- Body ---------- */
@@ -186,10 +238,16 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
 
 /* ---------- Narrower screens ---------- */
-@media (max-width: 1360px) {
+/* The "on air" reminder only shows where the top bar has room for it on one line. */
+@media (max-width: 1560px) {
+  .bb-mini { display: none; }
+}
+@media (min-width: 1561px) {
+  .bb-mini + .bb-mode { margin-left: 0; }
+}
+@media (max-width: 1300px) {
   .bb-top { flex-wrap: wrap; row-gap: 16px; }
   .bb-nav { order: 3; width: 100%; }
-  .bb-mini { margin-left: auto; }
 }
 @media (max-width: 1100px) {
   .bb-top { padding: 16px 24px; gap: 16px 20px; }
@@ -205,6 +263,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
   .bb-pill { height: 40px; padding: 0 14px; font-size: 14px; }
   .bb-mini { display: none; }
+  .bb-mode button { width: 32px; height: 32px; }
   .bb-main { padding: 16px; }
   .bb-main--onair { padding: 0; }
   .bb-time__clock { font-size: 30px; }
