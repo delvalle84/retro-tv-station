@@ -256,7 +256,8 @@ function ModeSwitch() {
   );
 }
 
-/** The /board frame: logo, a pill for every section, what's on (away from On Air), and the station clock. */
+/** The /board frame: logo, a pill for every section, the appearance switch and the station clock.
+ *  Identical on every section, so the header never shifts as you move around. */
 export function BoardShell({ route, routes, icons, children }: {
   route: string; routes: readonly { id: string; label: string }[]; icons: Record<string, string>; children: ReactNode;
 }) {
@@ -288,12 +289,6 @@ export function BoardShell({ route, routes, icons, children }: {
             </a>
           ))}
         </nav>
-        {route !== "onair" && (
-          <a className="bb-mini" href="#/onair">
-            <span className="bb-label"><span className="bb-dot" aria-hidden="true" /> On air</span>
-            <span className="bb-mini__title">{on ? showName(on) : status ? "Off the air" : "Connecting…"}</span>
-          </a>
-        )}
         <ModeSwitch />
         <div className="bb-time">
           <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>

@@ -119,7 +119,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   font-style: normal; color: var(--bb-frame); background: var(--bb-ink);
   padding: 2px 8px 4px; border-radius: 4px; letter-spacing: -0.03em;
 }
-.bb-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.bb-nav { display: flex; flex-wrap: nowrap; gap: 8px; }
 .bb-pill {
   display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 12px;
   background: var(--bb-chip); font-size: 15px; font-weight: 500; white-space: nowrap; transition: background .2s var(--bb-ease);
@@ -128,12 +128,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .bb-pill .bb-dot { width: 9px; height: 9px; background: var(--bb-accent); }
 .board .bb-pill--on, .board .bb-pill--on:hover { background: var(--bb-ink); color: var(--bb-frame); }
-/* Away from On Air, a compact reminder of what's on, linking back. */
-.bb-mini { display: grid; gap: 4px; min-width: 0; max-width: 260px; margin-left: auto; padding-left: 24px; border-left: 2px solid var(--bb-ink); }
-.bb-mini .bb-label { display: inline-flex; align-items: center; gap: 8px; color: var(--bb-accent); font-weight: 600; }
-.bb-mini .bb-dot { width: 8px; height: 8px; }
-.bb-mini__title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-time { display: grid; gap: 4px; text-align: right; }
+.bb-time { display: grid; gap: 4px; text-align: right; white-space: nowrap; }
 .bb-mode + .bb-time { padding-left: 24px; border-left: 2px solid var(--bb-ink); }
 /* Appearance switch: Auto / Light / Dark. */
 .bb-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--bb-chip); }
@@ -267,13 +262,6 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-station .log-lines { max-height: 232px; }
 
 /* ---------- Narrower screens ---------- */
-/* The "on air" reminder only shows where the top bar has room for it on one line. */
-@media (max-width: 1560px) {
-  .bb-mini { display: none; }
-}
-@media (min-width: 1561px) {
-  .bb-mini + .bb-mode { margin-left: 0; }
-}
 @media (max-width: 1300px) {
   .bb-top { flex-wrap: wrap; row-gap: 16px; }
   .bb-nav { order: 3; width: 100%; }
@@ -296,7 +284,6 @@ html[data-theme="board"] body { background: var(--bb-page); }
             mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
   }
   .bb-pill { height: 40px; padding: 0 14px; font-size: 14px; }
-  .bb-mini { display: none; }
   .bb-mode button { width: 32px; height: 32px; }
   .bb-main { padding: 16px; }
   .bb-main--onair { padding: 0; }
