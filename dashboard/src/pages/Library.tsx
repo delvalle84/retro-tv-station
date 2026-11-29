@@ -72,24 +72,28 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("title");
   const [showOffline, setShowOffline] = useState(false);
+  const [showDisabled, setShowDisabled] = useState(false);
   const [items, setItems] = useState<Media[]>([]);
   const [total, setTotal] = useState(0);
   const [hiddenOffline, setHiddenOffline] = useState(0);
+  const [hiddenDisabled, setHiddenDisabled] = useState(0);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
 
   const load = useCallback(async (offset = 0) => {
     setLoading(true);
     try {
-      const r = await api.media({ q, kind, status, include_offline: showOffline ? "true" : "false", sort,
+      const r = await api.media({ q, kind, status, include_offline: showOffline ? "true" : "false",
+                                  include_disabled: showDisabled ? "true" : "false", sort,
                                   collection_id: collectionFilter, series_id: seriesFilter, limit: PAGE, offset });
       setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
       setTotal(r.total);
       setHiddenOffline(r.hidden_offline ?? 0);
+      setHiddenDisabled(r.hidden_disabled ?? 0);
     } finally {
       setLoading(false);
     }
-  }, [q, kind, status, showOffline, sort, collectionFilter, seriesFilter]);
+  }, [q, kind, status, showOffline, showDisabled, sort, collectionFilter, seriesFilter]);
 
   useEffect(() => { const t = setTimeout(() => load(0), 200); return () => clearTimeout(t); }, [load]);
 
@@ -136,6 +140,15 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
               <button type="button" className="link-button" onClick={() => setShowOffline((v) => !v)}
                       title="Offline files are missing from their drive or folder. They keep their tags and history in case they come back.">
                 {showOffline ? "HIDE OFFLINE" : `${hiddenOffline} OFFLINE HIDDEN · SHOW`}
+              </button>
+            </>
+          )}
+          {status !== "disabled" && (showDisabled || hiddenDisabled > 0) && (
+            <>
+              {" · "}
+              <button type="button" className="link-button" onClick={() => setShowDisabled((v) => !v)}
+                      title="Disabled items never air. They keep their tags and history; enable one again in its editor.">
+                {showDisabled ? "HIDE DISABLED" : `${hiddenDisabled} DISABLED HIDDEN · SHOW`}
               </button>
             </>
           )}

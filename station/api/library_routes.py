@@ -92,6 +92,7 @@ def build_router(cfg: Config) -> APIRouter:
         collection_id: int | None = None,
         status: Literal["all", "available", "offline", "disabled", "held"] = "all",
         include_offline: bool = True,
+        include_disabled: bool = True,
         sort: str = "title",
         limit: int = Query(100, ge=1, le=1000),
         offset: int = Query(0, ge=0),
@@ -114,22 +115,26 @@ def build_router(cfg: Config) -> APIRouter:
         }[status])
         # Files whose drive or folder is missing keep their row (and tags, collections, history) so they
         # come back intact; the dashboard hides them unless asked. Asking for "offline" always shows them.
+        # Disabled items work the same way: hidden on request, always shown when asking for "disabled".
         hide_offline = not include_offline and status != "offline"
+        hide_disabled = not include_disabled and status != "disabled"
+        online, enabled = ["m.available = 1"] if hide_offline else [], ["m.enabled = 1"] if hide_disabled else []
+        shown = [*where, *online, *enabled]
         count_sql = "SELECT COUNT(*) FROM media m LEFT JOIN series s ON s.id = m.series_id WHERE "
         order = _SORTS.get(sort, _SORTS["title"])
-        if hide_offline:
-            where.append("m.available = 1")
-        sql_where = " WHERE " + " AND ".join(where)
+        sql_where = " WHERE " + " AND ".join(shown)
         with db.session(cfg.db_path) as conn:
-            total = conn.execute(count_sql + " AND ".join(where), params).fetchone()[0]
-            hidden_offline = conn.execute(
-                count_sql + " AND ".join([*where[:-1], "m.available = 0"]), params
-            ).fetchone()[0] if hide_offline else 0
+            count = lambda clauses: conn.execute(count_sql + " AND ".join(clauses), params).fetchone()[0]
+            total = count(shown)
+            # Each hidden count is what its SHOW link would add, given the other filter as it stands.
+            hidden_offline = count([*where, *enabled, "m.available = 0"]) if hide_offline else 0
+            hidden_disabled = count([*where, *online, "m.enabled = 0"]) if hide_disabled else 0
             rows = conn.execute(
                 _MEDIA_SELECT + sql_where + f" ORDER BY {order} LIMIT :limit OFFSET :offset",
                 params | {"limit": limit, "offset": offset},
             ).fetchall()
-        return {"total": total, "hidden_offline": hidden_offline, "items": [_media_dict(x) for x in rows]}
+        return {"total": total, "hidden_offline": hidden_offline, "hidden_disabled": hidden_disabled,
+                "items": [_media_dict(x) for x in rows]}
 
     def _get(conn, media_id: int) -> dict:
         row = conn.execute(_MEDIA_SELECT + " WHERE m.id = :id", {"id": media_id, "now": time.time()}).fetchone()

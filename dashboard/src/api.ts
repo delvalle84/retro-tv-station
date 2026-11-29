@@ -253,8 +253,8 @@ export const api = {
   removeEntry: (id: number) => request<{ scheduled: number }>("DELETE", `/api/schedule/entries/${id}`),
 
   media: (params: { q?: string; kind?: string; series_id?: number | null; collection_id?: number | null;
-                    status?: string; include_offline?: "true" | "false"; sort?: string; limit?: number; offset?: number }) =>
-    request<{ total: number; hidden_offline: number; items: Media[] }>("GET", `/api/media${qs(params)}`),
+                    status?: string; include_offline?: "true" | "false"; include_disabled?: "true" | "false"; sort?: string; limit?: number; offset?: number }) =>
+    request<{ total: number; hidden_offline: number; hidden_disabled?: number; items: Media[] }>("GET", `/api/media${qs(params)}`),
   mediaItem: (id: number) => request<Media>("GET", `/api/media/${id}`),
   patchMedia: (id: number, patch: MediaPatch) => request<Media>("PATCH", `/api/media/${id}`, patch),
   resetMedia: (id: number) => request("POST", `/api/media/${id}/reset`),
