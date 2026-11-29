@@ -159,6 +159,10 @@ export function BlockBoard() {
                          mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} />
               <span className="bb-crt__grain" aria-hidden="true" />
               <span className="bb-crt__fx" aria-hidden="true" />
+              {/* Why it's on, as a station lower-third over the picture (in the letterbox bar for widescreen). */}
+              {featured?.reason && (
+                <p className="bb-chyron"><span className="bb-chyron__label">Why this is on</span>{featured.reason}</p>
+              )}
             </div>
             {tech.length > 0 && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
           </div>
@@ -204,11 +208,6 @@ export function BlockBoard() {
             )}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>
-          {featured?.reason && (
-            <div className="bb-hero__aside">
-              <p className="bb-reason"><span className="bb-label">Why this is on</span>{featured.reason}</p>
-            </div>
-          )}
         </section>
 
         {/* 2. What's next, then the rest of the evening */}
