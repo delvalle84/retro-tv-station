@@ -13,6 +13,28 @@ import { useStation, useTick } from "../station";
 /** Today's weekday in the blocks' numbering (Mon = 0). */
 const weekday = (ts: number, tz: number) => (stationDate(ts, tz).getUTCDay() + 6) % 7;
 
+/** Today's blocks as they actually air, in minutes from midnight (an overnight block ends past 1440).
+ *  Blocks overlap: the station airs the highest-priority one (newest first on a tie), like
+ *  active_block() in station/scheduling/blocks.py. So a weekend matinee cuts the daytime rotation
+ *  short, and tonight's one-off special replaces the usual Sunday movies entirely. */
+function daySegments(blocks: Block[], day: number, date: string) {
+  const live = blocks.filter((b) => b.enabled && b.days.includes(day)
+    && (!b.start_date || date >= b.start_date) && (!b.end_date || date <= b.end_date));
+  const span = (b: Block) => [b.start_min, b.end_min > b.start_min ? b.end_min : b.end_min + 1440];
+  const rank = [...live].sort((a, b) => b.priority - a.priority || b.id - a.id);
+  const edges = [...new Set(live.flatMap(span))].sort((a, b) => a - b);
+  const out: { block: Block; start: number; end: number }[] = [];
+  for (let i = 0; i < edges.length - 1; i++) {
+    const [a, z] = [edges[i], edges[i + 1]];
+    const top = rank.find((b) => { const [s, e] = span(b); return s <= a && z <= e; });
+    if (!top) continue;
+    const last = out[out.length - 1];
+    if (last && last.block.id === top.id && last.end === a) last.end = z;
+    else out.push({ block: top, start: a, end: z });
+  }
+  return out;
+}
+
 /** "in 12 min", "in 1 h 05 min", or "now". */
 function until(sec: number): string {
   const m = Math.max(0, Math.round(sec / 60));
@@ -111,10 +133,8 @@ export function BlockBoard() {
   const later = (status?.later ?? []).slice(inBreak ? 1 : 0, inBreak ? 4 : 3);
   const span = inBreak ? { start: breakStart, end: next!.start } : on ? { start: on.start, end: on.end } : null;
 
-  const today = useMemo(() => {
-    const day = weekday(now, tz);
-    return (blocks ?? []).filter((b) => b.enabled && b.days.includes(day)).sort((a, b) => a.start_min - b.start_min);
-  }, [blocks, Math.floor((now + tz) / 86400), tz]);
+  const today = useMemo(() => daySegments(blocks ?? [], weekday(now, tz), stationDate(now, tz).toISOString().slice(0, 10)),
+    [blocks, Math.floor((now + tz) / 86400), tz]);
 
   const nowMin = (now - midnight) / 60;
   const tech = on && !inBreak ? [
@@ -229,19 +249,14 @@ export function BlockBoard() {
           <section className="bb-day" aria-labelledby="bb-day-title">
             <h2 className="bb-label bb-label--lg" id="bb-day-title">Today on {name}</h2>
             <ol className="bb-strip">
-              {today.map((b) => {
-                // A block that ends at or before its start runs past midnight (23:00–03:00 ends at 27:00).
-                const end = b.end_min > b.start_min ? b.end_min : b.end_min + 1440;
-                const inWindow = nowMin >= b.start_min && nowMin < end;
-                // Blocks can overlap (a weekend matinee inside the daytime rotation), so "on now" is the block the
-                // featured program belongs to; the clock alone decides only when nothing is featured.
-                const live = inWindow && (featured?.block ? b.name === featured.block : true);
+              {today.map(({ block: b, start, end }) => {
+                const live = nowMin >= start && nowMin < end;
                 const past = nowMin >= end;
-                const fill = live ? ((nowMin - b.start_min) / (end - b.start_min)) * 100 : past ? 100 : 0;
+                const fill = live ? ((nowMin - start) / (end - start)) * 100 : past ? 100 : 0;
                 return (
-                  <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`} title={b.notes || undefined}>
+                  <li key={`${b.id}-${start}`} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`} title={b.notes || undefined}>
                     <span className="bb-seg__bar" aria-hidden="true"><span style={{ width: `${fill}%` }} /></span>
-                    <span className="bb-seg__time">{minToTime(b.start_min)}–{minToTime(b.end_min)}</span>
+                    <span className="bb-seg__time">{minToTime(start)}–{minToTime(end)}</span>
                     <span className="bb-seg__name">{b.name}{live && <span className="bb-sr"> (on now)</span>}</span>
                   </li>
                 );
