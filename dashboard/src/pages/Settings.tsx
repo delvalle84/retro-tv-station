@@ -92,6 +92,16 @@ function PicturePanel() {
           <span className="hint">{hint}</span>
         </div>
       ))}
+      <div className="field">
+        <label className="label" htmlFor="pic-white">White limit
+          <span className="mono slider-value">{draft.white_limit >= 100 ? "Off" : `${draft.white_limit}%`}</span></label>
+        <input id="pic-white" type="range" min={70} max={100} step={1} value={draft.white_limit}
+               onChange={(e) => change({ white_limit: Number(e.target.value) }, 400)} />
+        <span className="hint">
+          Keeps the brightest parts below full white; the rest of the picture is untouched. Full white can buzz
+          in the sound over the coax hookup. Try 90%, and lower it if bright scenes still buzz.
+        </span>
+      </div>
       <div className="controls">
         <button type="button" disabled={isDefault} onClick={() => change(state.defaults)}>Reset to normal</button>
       </div>

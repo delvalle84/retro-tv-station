@@ -37,6 +37,7 @@ export interface Picture {
   contrast: number;
   brightness: number;
   gamma: number;
+  white_limit: number;   // % of full white; 100 = off
 }
 
 /** The automatic correction for the program on air. */
@@ -194,6 +195,16 @@ export interface DirectorConversation {
 
 export interface DirectorAction { tool: string; summary: string; ok: number; created_at: number; conversation_id: string }
 
+/** The director's scheduled programming meetings, where it plans specials on its own. */
+export interface MeetingsState {
+  settings: { enabled: boolean; every_days: number; hour: number; last_run: number | null };
+  cadences: number[];
+  next_due: number | null;
+  running: boolean;
+  last_error: string | null;
+  meetings: { conversation_id: string; started: number; memo: string | null; specials: string[] }[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -267,6 +278,9 @@ export const api = {
   directorConversations: () =>
     request<{ conversation_id: string; started: number; updated: number; first: string | null }[]>("GET", "/api/director/conversations"),
   directorActions: () => request<DirectorAction[]>("GET", "/api/director/actions"),
+  meetings: () => request<MeetingsState>("GET", "/api/director/meetings"),
+  setMeetings: (body: Partial<MeetingsState["settings"]>) => request<MeetingsState>("PUT", "/api/director/meetings", body),
+  holdMeeting: () => request<{ conversation_id: string }>("POST", "/api/director/meetings/run"),
 
   blocks: () => request<Block[]>("GET", "/api/blocks"),
   createBlock: (b: BlockIn) => request<{ id: number }>("POST", "/api/blocks", b),

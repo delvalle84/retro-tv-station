@@ -14,6 +14,7 @@ from station import __version__, db
 from station.api import director_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
+from station.director.meetings import Meetings
 from station.api.programming_routes import tz_offset
 from station.config import Config
 from station.library.probe import ProbeToolMissing
@@ -35,13 +36,14 @@ def guide_until(now: float) -> float:
     return max(midnight.timestamp(), now + LATER_HOURS * 3600)
 
 
-def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None) -> FastAPI:
+def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
+               meetings: Meetings | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
     app.include_router(library_routes.build_router(cfg))
     app.include_router(programming_routes.build_router(cfg))
     director = director or Director(cfg)
     notes_writer = InfoWriter(cfg.db_path, director._client_or_raise)
-    app.include_router(director_routes.build_router(cfg, director, notes_writer))
+    app.include_router(director_routes.build_router(cfg, director, notes_writer, meetings))
 
     @app.get("/api/health")
     def health():

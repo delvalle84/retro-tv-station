@@ -96,6 +96,8 @@ def cmd_run(cfg: Config, args) -> int:
     import uvicorn
 
     from station.api.app import create_app
+    from station.director.agent import Director
+    from station.director.meetings import Meetings
     from station.library.levels import LevelsWorker
     from station.library.probe import ProbeToolMissing
     from station.library.scanner import scan_library
@@ -119,14 +121,19 @@ def cmd_run(cfg: Config, args) -> int:
     engine.start()
     levels = LevelsWorker(cfg.db_path, cfg.library.ffmpeg_path)   # measures picture levels for Auto
     levels.start()
+    director = Director(cfg)
+    meetings = Meetings(cfg, director)
+    if not simulate:   # a simulated test station never holds meetings on its own (they're billed)
+        meetings.start()
 
     host = args.host or cfg.web.host
     port = args.port or cfg.web.port
     log.info("Dashboard: http://localhost:%d", port)
     try:
-        uvicorn.run(create_app(cfg, engine), host=host, port=port, log_level="warning")
+        uvicorn.run(create_app(cfg, engine, director, meetings), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
+        meetings.stop()
         levels.stop()
         engine.stop()
     return 0

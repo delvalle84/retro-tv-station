@@ -647,6 +647,11 @@ button.mt-row:hover { background: var(--panel-head); color: var(--cream); }
 .setup-lead { font-size: 20px; font-weight: 700; font-stretch: 75%; color: var(--phos); margin-top: 0; }
 .setup ol { padding-left: var(--s24); line-height: 1.6; }
 .setup pre { background: var(--inset); border: 1px solid var(--line); padding: var(--s8) var(--s16); border-radius: 2px; color: var(--cream); overflow-x: auto; }
+.memo { padding: var(--s8) var(--s16); border-left: 3px solid var(--teal); background: var(--inset); }
+.warn-text { color: var(--orange); }
+.memo p { margin: var(--s8) 0 0; color: var(--text); line-height: 1.45; }
+.memo strong, .d-assistant strong { color: var(--cream); font-weight: 700; }
+.memo .link-button { margin-top: var(--s8); font-size: 12px; }
 .block-notes { margin-top: var(--s8); padding-left: var(--s8); border-left: 2px solid var(--line-strong); color: var(--text); font-style: italic; }
 
 @media (max-width: 1080px) {

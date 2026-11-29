@@ -1,9 +1,9 @@
 // Programming Director: a conversation console with the AI director, its live actions, and an audit log.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type DirectorAction, type DirectorConversation, type DirectorStatus } from "../api";
-import { hmsClock, relDays } from "../format";
+import { api, type DirectorAction, type DirectorConversation, type DirectorStatus, type MeetingsState } from "../api";
+import { dayHm, hmsClock, relDays } from "../format";
 import { useStation } from "../station";
-import { Panel } from "../ui";
+import { Panel, Segmented } from "../ui";
 
 const SUGGESTIONS = [
   "Make tonight a 1980s science-fiction marathon.",
@@ -13,6 +13,12 @@ const SUGGESTIONS = [
   "Why is the next program on?",
   "Review the coming week and plan around any holidays.",
 ];
+
+/** The director writes **bold** for names of things; show it as bold rather than asterisks. */
+function rich(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part);
+}
 
 const STORAGE_KEY = "director.conversation";
 const load = () => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } };
@@ -107,7 +113,7 @@ export function DirectorPage() {
             }
             if (it.type === "assistant") {
               return <div key={i} className="d-assistant"><span className="d-who mono">DIRECTOR</span>
-                {it.text.split(/\n{2,}/).map((p, j) => <p key={j}>{p}</p>)}</div>;
+                {it.text.split(/\n{2,}/).map((p, j) => <p key={j}>{rich(p)}</p>)}</div>;
             }
             return (
               <div key={i} className={`d-action mono ${it.pending ? "pending" : it.ok ? "ok" : "fail"}`}>
@@ -139,7 +145,8 @@ export function DirectorPage() {
       </Panel>
 
       <div className="director-side">
-        <Panel num="02" title="Conversations" aside={<button type="button" className="small" onClick={newConversation} disabled={busy}>New</button>}>
+        <MeetingsPanel busy={busy} onOpen={(id) => { open(id); wasBusy.current = true; setTimeout(poll, 300); }} />
+        <Panel num="03" title="Conversations" aside={<button type="button" className="small" onClick={newConversation} disabled={busy}>New</button>}>
           {history.length === 0 ? <p className="dim small">No conversations yet.</p> : (
             <ul className="conv-list">
               {history.map((h) => (
@@ -153,7 +160,7 @@ export function DirectorPage() {
             </ul>
           )}
         </Panel>
-        <Panel num="03" title="Changes made">
+        <Panel num="04" title="Changes made">
           {actions.length === 0 ? <p className="dim small">The director hasn't changed anything yet.</p> : (
             <ol className="audit mono">
               {actions.map((a, i) => (
@@ -166,6 +173,63 @@ export function DirectorPage() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+const CADENCE_LABEL: Record<number, string> = { 3: "Every 3 days", 7: "Weekly", 14: "Every 2 weeks" };
+
+/** Scheduled programming meetings: the director plans specials on its own and leaves a memo. */
+function MeetingsPanel({ busy, onOpen }: { busy: boolean; onOpen: (conversationId: string) => void }) {
+  const { tz, serverNow, toast } = useStation();
+  const [state, setState] = useState<MeetingsState | null>(null);
+  const reload = useCallback(() => api.meetings().then(setState).catch(() => {}), []);
+  useEffect(() => {
+    reload();
+    const t = setInterval(reload, 15000);
+    return () => clearInterval(t);
+  }, [reload]);
+  if (!state) return null;
+
+  const s = state.settings;
+  const value = s.enabled ? String(s.every_days) : "off";
+  const options = [{ value: "off", label: "Off" }, ...state.cadences.map((d) => ({ value: String(d), label: CADENCE_LABEL[d] ?? `${d} days` }))];
+  const choose = async (v: string) => {
+    const body = v === "off" ? { enabled: false } : { enabled: true, every_days: Number(v) };
+    try { setState(await api.setMeetings(body)); } catch (e) { toast(`Meetings: ${(e as Error).message}`, "error"); }
+  };
+  const holdNow = async () => {
+    try { const r = await api.holdMeeting(); onOpen(r.conversation_id); setTimeout(reload, 1000); }
+    catch (e) { toast(`Meeting: ${(e as Error).message}`, "error"); }
+  };
+  const latest = state.meetings[0];
+  const now = serverNow();
+  const when = state.running ? "A meeting is in progress now."
+    : state.next_due ? `Next meeting ${dayHm(state.next_due, tz)}.`
+    : "Off: the weekly lineup stays as it is.";
+
+  return (
+    <Panel num="02" title="Programming meetings"
+           aside={<button type="button" className="small" onClick={holdNow} disabled={busy}>Hold one now</button>}>
+      <div className="field">
+        <div><Segmented label="How often the director meets" value={value} options={options} onChange={choose} /></div>
+        <span className="hint">
+          On its own schedule, the director reviews the lineup and plans one or two special presentations for the
+          days ahead: themed double features, marathons, holiday nights. They take over a regular slot once, then expire.
+        </span>
+        <span className="hint mono">{when}</span>
+        {state.last_error && s.enabled && (
+          <span className="hint mono warn-text">Last attempt didn't start: {state.last_error} It will try again shortly.</span>
+        )}
+      </div>
+      {latest && (
+        <div className="memo">
+          <span className="label">Latest memo · {relDays(latest.started, now)}</span>
+          {latest.memo ? latest.memo.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{rich(p)}</p>)
+                       : <p className="dim">{state.running ? "Still working…" : "No memo was written."}</p>}
+          <button type="button" className="link-button small" onClick={() => onOpen(latest.conversation_id)}>Open the full meeting</button>
+        </div>
+      )}
+    </Panel>
   );
 }
 

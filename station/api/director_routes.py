@@ -9,6 +9,7 @@ from station import db
 from station.config import Config
 from station.director.agent import Director, DirectorUnavailable, conversations, transcript
 from station.director.media_info import InfoWriter
+from station.director.meetings import Meetings
 
 
 class MessageIn(BaseModel):
@@ -23,8 +24,40 @@ class InfoIn(BaseModel):
     lookup: bool = False                               # redo vague episode notes using the web
 
 
-def build_router(cfg: Config, director: Director, writer: InfoWriter | None = None) -> APIRouter:
+class MeetingsIn(BaseModel):
+    enabled: bool | None = None
+    every_days: int | None = None
+    hour: int | None = Field(None, ge=0, le=23)
+
+
+def build_router(cfg: Config, director: Director, writer: InfoWriter | None = None,
+                 meetings: Meetings | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/director")
+    meetings = meetings or Meetings(cfg, director)
+
+    # ---- programming meetings (the director acting on its own) --------------------------------
+
+    @r.get("/meetings")
+    def meetings_state():
+        return meetings.state()
+
+    @r.put("/meetings")
+    def meetings_settings(body: MeetingsIn):
+        try:
+            meetings.update(body.model_dump(exclude_none=True))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return meetings.state()
+
+    @r.post("/meetings/run", status_code=202)
+    def meeting_now():
+        """Hold a programming meeting right away (it's billed like any director request)."""
+        try:
+            return {"conversation_id": meetings.hold()}
+        except DirectorUnavailable as e:
+            raise HTTPException(503, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
 
     @r.get("/status")
     def status():

@@ -54,6 +54,32 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(self.engine.player.picture["contrast"], 5)
 
 
+class WhiteLimitTest(unittest.TestCase):
+    def test_off_by_default_and_clamped(self):
+        self.assertEqual(picture.DEFAULTS["white_limit"], 100)
+        self.assertEqual(picture.clean({"white_limit": 20})["white_limit"], 70)
+        self.assertEqual(picture.mpv_properties(picture.DEFAULTS | {"white_limit": 88})["white_limit"], 88)
+
+    def test_mpv_loads_the_shader_only_when_the_level_changes(self):
+        from station.playout import mpv
+        player = mpv.MpvPlayer.__new__(mpv.MpvPlayer)
+        player._white_limit = 100
+        sent = []
+        player.command = lambda *args: sent.append(args) or {"error": "success"}
+        props = picture.mpv_properties(picture.DEFAULTS | {"white_limit": 90})
+        player.apply_picture(props)
+        player.apply_picture(props)                       # the next program: same level, no reload
+        shaders = [a for a in sent if a[1] == "glsl-shaders"]
+        self.assertEqual(len(shaders), 1)
+        path = Path(shaders[0][2][0])
+        text = path.read_text()
+        self.assertIn("float white = 0.90;", text)
+        self.assertNotIn("WHITE_LEVEL", text)
+        self.assertFalse(any(a[1] == "white_limit" for a in sent))   # never sent to mpv as a property
+        player.apply_picture(picture.mpv_properties(picture.DEFAULTS))
+        self.assertEqual([a for a in sent if a[1] == "glsl-shaders"][-1][2], [])   # 100% = shader removed
+
+
 class AutoAdjustTest(unittest.TestCase):
     def test_washed_out_dim_picture_is_stretched_and_lifted(self):
         a = picture.auto_adjust(40, 170, 70, 480)

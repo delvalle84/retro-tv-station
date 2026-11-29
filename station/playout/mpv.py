@@ -19,6 +19,7 @@ import os
 import shutil
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections import deque
@@ -38,6 +39,17 @@ def default_ipc_path() -> str:
     return r"\\.\pipe\retrotv-mpv" if os.name == "nt" else "/tmp/retrotv-mpv.sock"
 
 
+WHITE_LIMIT_TEMPLATE = Path(__file__).with_name("white_limit.glsl")
+
+
+def _white_limit_shader(percent: int) -> str:
+    """Write white_limit.glsl with the level filled in (mpv's gpu output can't take shader
+    parameters) and return its path. One file per level, so a change is always a new path to mpv."""
+    path = Path(tempfile.gettempdir()) / f"uhf13-white-limit-{percent}.glsl"
+    path.write_text(WHITE_LIMIT_TEMPLATE.read_text().replace("WHITE_LEVEL", f"{percent / 100:.2f}"))
+    return str(path)
+
+
 class MpvPlayer(Player):
     name = "mpv"
 
@@ -53,6 +65,7 @@ class MpvPlayer(Player):
         self._ids = itertools.count(1)
         self._events: deque[dict] = deque(maxlen=100)
         self._last_file_error: str | None = None
+        self._white_limit = 100   # what the running mpv has loaded; a fresh mpv has no shader
 
     # ---- lifecycle ----------------------------------------------------------------------------
 
@@ -92,6 +105,7 @@ class MpvPlayer(Player):
     def start(self) -> None:
         exe = self._executable()
         self.stop()
+        self._white_limit = 100
         if os.name != "nt":
             try:
                 os.unlink(self.ipc_path)
@@ -199,6 +213,15 @@ class MpvPlayer(Player):
     # ---- Player interface ---------------------------------------------------------------------
 
     def apply_picture(self, properties: dict) -> None:
+        properties = dict(properties)
+        white = properties.pop("white_limit", 100)
+        if white != self._white_limit:
+            # Loading a shader makes mpv rebuild its render pipeline (a brief hitch), so only on change.
+            reply = self.command("set_property", "glsl-shaders", [] if white >= 100 else [_white_limit_shader(white)])
+            if reply.get("error") in (None, "success"):
+                self._white_limit = white
+            else:
+                log.warning("mpv rejected the white limit shader: %s", reply.get("error"))
         for prop, value in properties.items():
             reply = self.command("set_property", prop, value)
             if reply.get("error") not in (None, "success"):

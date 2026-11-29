@@ -22,4 +22,4 @@ retrotv = "station.cli:main"
 include = ["station*"]
 
 [tool.setuptools.package-data]
-station = ["web/*"]
+station = ["web/*", "playout/*.glsl"]

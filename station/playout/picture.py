@@ -1,4 +1,4 @@
-"""Picture adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma.
+"""Picture adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma, white limit.
 
 All of them are mpv properties that change live while a program plays, so the dashboard can toggle
 them and the TV updates within a second. They're saved to data/picture.json and re-applied whenever
@@ -22,6 +22,9 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     "contrast": (0, -30, 30),
     "brightness": (0, -30, 30),
     "gamma": (0, -30, 30),          # lifts or deepens the mid-grays without moving black and white
+    # Brightest the picture may get, in % of full white; 100 = off. Highlights roll off toward it
+    # (white_limit.glsl). Full white leaks into the sound on an RF hookup as a raspy buzz.
+    "white_limit": (100, 70, 100),
 }
 SWITCHES = ("black_and_white", "auto")
 DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()}
@@ -117,4 +120,6 @@ def mpv_properties(settings: dict, auto: dict | None = None) -> dict:
         "contrast": round(_clamp(settings["contrast"] + a["contrast"], -100, 100)),
         "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
         "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),
+        # Not an mpv property: the player turns it into a shader (see MpvPlayer.apply_picture).
+        "white_limit": round(settings["white_limit"]),
     }

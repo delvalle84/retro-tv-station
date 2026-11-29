@@ -138,8 +138,10 @@ class Director:
 
     # ---- conversations ------------------------------------------------------------------------
 
-    def start_turn(self, conversation_id: str | None, text: str) -> str:
-        """Begin processing a request in the background. Returns the conversation id."""
+    def start_turn(self, conversation_id: str | None, text: str, display: str | None = None,
+                   max_steps: int | None = None) -> str:
+        """Begin processing a request in the background. Returns the conversation id.
+        `display` is what the dashboard shows for the request (default: the text itself)."""
         text = text.strip()
         if not text:
             raise ValueError("Empty request")
@@ -149,21 +151,24 @@ class Director:
             raise RuntimeError("The director is still working on the previous request")
         self._busy = conversation_id
         self.last_error = None
-        threading.Thread(target=self._run_guarded, args=(conversation_id, text), name="director", daemon=True).start()
+        threading.Thread(target=self._run_guarded, args=(conversation_id, text, display, max_steps),
+                         name="director", daemon=True).start()
         return conversation_id
 
-    def run_turn_sync(self, conversation_id: str, text: str) -> None:
+    def run_turn_sync(self, conversation_id: str, text: str, display: str | None = None,
+                      max_steps: int | None = None) -> None:
         """Run a request in the calling thread (tests, CLI)."""
         with self._lock:
             self._busy = conversation_id
             try:
-                self._run(conversation_id, text)
+                self._run(conversation_id, text, display, max_steps)
             finally:
                 self._busy = None
 
-    def _run_guarded(self, conversation_id: str, text: str) -> None:
+    def _run_guarded(self, conversation_id: str, text: str, display: str | None = None,
+                     max_steps: int | None = None) -> None:
         try:
-            self._run(conversation_id, text)
+            self._run(conversation_id, text, display, max_steps)
         except Exception as e:  # the station must never be affected by the director failing
             log.exception("Director turn failed")
             self.last_error = {"ts": time.time(), "msg": self._describe_error(e)}
@@ -207,20 +212,21 @@ class Director:
         # On a safety decline the API re-runs the request on a fallback model it picks by refusal category.
         return client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kwargs)
 
-    def _run(self, conversation_id: str, text: str) -> None:
+    def _run(self, conversation_id: str, text: str, display: str | None = None, max_steps: int | None = None) -> None:
         client = self._client_or_raise()
         conn = db.connect(self.cfg.db_path)
         ctx = ToolContext(conn, self.cfg)
+        steps = max_steps or self.cfg.director.max_steps
         try:
             messages = self._history(conn, conversation_id)
             user = {"role": "user", "content": [
                 {"type": "text", "text": situation(conn, self.cfg.station.name)},
                 {"type": "text", "text": text},
             ]}
-            self._store(conn, conversation_id, user, display=text)
+            self._store(conn, conversation_id, user, display=display or text)
             messages.append(user)
 
-            for _ in range(self.cfg.director.max_steps):
+            for _ in range(steps):
                 response = self._request(client, messages)
                 assistant = {"role": "assistant", "content": [_block_dump(b) for b in response.content]}
                 usage = getattr(response, "usage", None)
@@ -250,7 +256,7 @@ class Director:
                 self._store(conn, conversation_id, tool_msg)
                 messages.append(tool_msg)
             else:
-                self._note(conn, conversation_id, f"Stopped after {self.cfg.director.max_steps} steps.", ok=False)
+                self._note(conn, conversation_id, f"Stopped after {steps} steps.", ok=False)
         finally:
             if ctx.needs_rebuild:  # the model changed rules but didn't rebuild: apply them so the guide matches
                 out, summary, ok = run_tool(ctx, "rebuild_schedule", {})
