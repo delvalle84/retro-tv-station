@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/boardmode.ts","./src/format.ts","./src/main.tsx","./src/phosphor.ts","./src/station.tsx","./src/ui.tsx","./src/pages/blockboard.tsx","./src/pages/blocks.tsx","./src/pages/director.tsx","./src/pages/guide.tsx","./src/pages/library.tsx","./src/pages/onair.tsx","./src/pages/settings.tsx","./vite.config.ts"],"version":"5.6.3"}

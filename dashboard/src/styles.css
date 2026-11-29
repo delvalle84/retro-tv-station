@@ -633,8 +633,8 @@ button.mg-card:hover { background: transparent; color: var(--cream); }
 /* Under the console, conversations and changes sit side by side so the two columns end together. */
 .director-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
 .director-console .panel-body { display: flex; flex-direction: column; gap: var(--s16); }
-.director-log {
-  min-height: 304px; max-height: calc(100vh - 424px); overflow-y: auto; padding: var(--s16); overscroll-behavior: contain;
+.director-log {   /* a fixed height: never taller than 480px, however tall the window */
+  height: clamp(304px, calc(100vh - 424px), 480px); overflow-y: auto; padding: var(--s16); overscroll-behavior: contain;
   background: var(--inset); border: 1px solid var(--line); border-radius: 2px;
   display: flex; flex-direction: column; gap: var(--s16);
 }
