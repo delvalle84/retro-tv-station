@@ -5,6 +5,12 @@ import { useStation } from "../station";
 import { Drawer, Empty, Field, Panel, Segmented, Thumb } from "../ui";
 
 type Tab = "media" | "series" | "collections";
+type View = "list" | "grid";
+
+// List or grid is a per-browser preference, like the board's light/dark mode.
+const VIEW_KEY = "uhf13.libraryView";
+const loadView = (): View => { try { return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list"; } catch { return "list"; } };
+const saveView = (v: View) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: applies for this visit */ } };
 
 export function LibraryPage() {
   const [tab, setTab] = useState<Tab>("media");
@@ -12,6 +18,8 @@ export function LibraryPage() {
   const [series, setSeries] = useState<Series[]>([]);
   const [collectionFilter, setCollectionFilter] = useState<number | null>(null);
   const [seriesFilter, setSeriesFilter] = useState<number | null>(null);
+  const [view, setView] = useState<View>(loadView);
+  const changeView = (v: View) => { setView(v); saveView(v); };
 
   const reloadMeta = useCallback(() => {
     api.collections().then(setCollections);
@@ -25,9 +33,15 @@ export function LibraryPage() {
         <Segmented label="Library section" value={tab} onChange={setTab}
                    options={[{ value: "media", label: "Media" }, { value: "series", label: `Series · ${series.length}` },
                              { value: "collections", label: `Collections · ${collections.length}` }]} />
+        {tab === "media" && (
+          <div className="toolbar-end">
+            <Segmented label="Media view" value={view} onChange={changeView}
+                       options={[{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]} />
+          </div>
+        )}
       </div>
       {tab === "media" && (
-        <MediaTab collections={collections} series={series} onMetaChanged={reloadMeta}
+        <MediaTab view={view} collections={collections} series={series} onMetaChanged={reloadMeta}
                   collectionFilter={collectionFilter} setCollectionFilter={setCollectionFilter}
                   seriesFilter={seriesFilter} setSeriesFilter={setSeriesFilter} />
       )}
@@ -47,8 +61,8 @@ export function LibraryPage() {
 
 const PAGE = 60;
 
-function MediaTab({ collections, series, onMetaChanged, collectionFilter, setCollectionFilter, seriesFilter, setSeriesFilter }: {
-  collections: Collection[]; series: Series[]; onMetaChanged: () => void;
+function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, setCollectionFilter, seriesFilter, setSeriesFilter }: {
+  view: View; collections: Collection[]; series: Series[]; onMetaChanged: () => void;
   collectionFilter: number | null; setCollectionFilter: (v: number | null) => void;
   seriesFilter: number | null; setSeriesFilter: (v: number | null) => void;
 }) {
@@ -127,7 +141,22 @@ function MediaTab({ collections, series, onMetaChanged, collectionFilter, setCol
           )}
         </span>
       }>
-        {items.length === 0 && !loading ? <Empty title="Nothing matches">Try clearing a filter.</Empty> : (
+        {items.length === 0 && !loading ? <Empty title="Nothing matches">Try clearing a filter.</Empty> : view === "grid" ? (
+          <div className="media-grid" role="list" aria-label="Media">
+            {items.map((m) => (
+              <button key={m.id} type="button" role="listitem" className={`mg-card ${!m.available || !m.enabled ? "dimmed" : ""}`}
+                      onClick={() => setEditing(m.id)} title={m.filename}>
+                <Thumb mediaId={m.available ? m.id : null} className="mg-thumb" />
+                <span className="mg-title">{m.title}</span>
+                <span className="mg-sub">
+                  {m.series_title ? `${m.series_title} ${episodeLabel(m)}` : m.year ?? m.filename}
+                </span>
+                <span className="mg-meta">{KIND_LABEL[m.kind]} · {dur(m.duration_s)}</span>
+                <Badges m={m} now={now} />
+              </button>
+            ))}
+          </div>
+        ) : (
           <div className="media-table" role="table" aria-label="Media">
             <div className="mt-row mt-head" role="row">
               <span role="columnheader" /><span role="columnheader">Title</span><span role="columnheader">Kind</span>
@@ -148,13 +177,7 @@ function MediaTab({ collections, series, onMetaChanged, collectionFilter, setCol
                 <span role="cell" className="mt-kind">{KIND_LABEL[m.kind]}</span>
                 <span role="cell" className="mono">{dur(m.duration_s)}</span>
                 <span role="cell" className="mono dim">{relDays(m.last_aired, now)}</span>
-                <span role="cell" className="badges">
-                  {!m.available && <span className="badge warn">Offline</span>}
-                  {!m.enabled && <span className="badge">Disabled</span>}
-                  {m.hold_until && m.hold_until > now && <span className="badge">Hold</span>}
-                  {m.probe_error && <span className="badge warn" title={m.probe_error}>Error</span>}
-                  {m.user_edited && <span className="badge quiet" title="Metadata edited by hand">Edited</span>}
-                </span>
+                <span role="cell"><Badges m={m} now={now} /></span>
               </button>
             ))}
           </div>
@@ -170,6 +193,21 @@ function MediaTab({ collections, series, onMetaChanged, collectionFilter, setCol
                      onSaved={(m) => { setItems((xs) => xs.map((x) => (x.id === m.id ? m : x))); onMetaChanged(); }} />
       )}
     </>
+  );
+}
+
+/** Status badges, shared by the list and the grid. Renders nothing when the item is plain and available. */
+function Badges({ m, now }: { m: Media; now: number }) {
+  const held = m.hold_until != null && m.hold_until > now;
+  if (m.available && m.enabled && !held && !m.probe_error && !m.user_edited) return null;
+  return (
+    <span className="badges">
+      {!m.available && <span className="badge warn">Offline</span>}
+      {!m.enabled && <span className="badge">Disabled</span>}
+      {held && <span className="badge">Hold</span>}
+      {m.probe_error && <span className="badge warn" title={m.probe_error}>Error</span>}
+      {m.user_edited && <span className="badge quiet" title="Metadata edited by hand">Edited</span>}
+    </span>
   );
 }
 

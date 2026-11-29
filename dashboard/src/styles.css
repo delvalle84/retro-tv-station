@@ -412,6 +412,7 @@ select { appearance: none; padding-right: var(--s32); background-image: linear-g
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); }
 .toolbar > .dim { margin-left: var(--s4); }
+.toolbar-end { margin-left: auto; }
 
 .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; background: var(--inset); }
 .segmented button { border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--dim); min-height: 40px; padding: var(--s8) var(--s16); font-size: 12px; }
@@ -565,6 +566,27 @@ button.mt-row:hover { background: var(--panel-head); color: var(--cream); }
 .mt-kind { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
 .dimmed { opacity: 0.5; }
 .load-more { padding: var(--s16); text-align: center; }
+
+/* Grid view: the same items as cards, still on top. */
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: var(--s24) var(--s16); padding: var(--s16); }
+.mg-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--s4); min-width: 0; min-height: 0; padding: 0;
+  border: 0; border-radius: var(--radius); background: transparent; box-shadow: none;
+  text-align: left; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text);
+}
+button.mg-card:hover { background: transparent; color: var(--cream); }
+.mg-card:focus-visible { outline: 2px solid var(--phos); outline-offset: 4px; }
+.mg-thumb { width: 100%; margin-bottom: var(--s4); transition: border-color .15s; }
+.mg-card:hover .mg-thumb { border-color: var(--cream); }
+.mg-title { font-size: 15px; line-height: 1.25; color: var(--cream); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mg-sub, .mg-meta { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-meta { font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.mg-card .badges { margin-top: var(--s4); }
+@media (max-width: 640px) {   /* phones: two across */
+  .media-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--s16) 12px; padding: 12px; }
+  .mg-title { font-size: 14px; }
+  .mg-meta { font-size: 11px; letter-spacing: 0; }
+}
 
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: var(--gutter); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }

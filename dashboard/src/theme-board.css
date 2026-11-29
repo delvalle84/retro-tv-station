@@ -119,6 +119,13 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) button.mt-row:hover,
 :where(html[data-theme="board"]) .picker-list button:hover { background: var(--bb-frame); color: var(--bb-ink); }
 :where(html[data-theme="board"]) .mt-title { font-weight: 600; }
+:where(html[data-theme="board"]) button.mg-card:hover { background: transparent; color: var(--bb-ink); }
+:where(html[data-theme="board"]) .mg-title { font-weight: 600; color: var(--bb-ink); }
+:where(html[data-theme="board"]) :is(.mg-sub, .mg-meta) { color: var(--bb-muted); }
+:where(html[data-theme="board"]) .mg-meta { font-family: var(--bb-mono); }
+:where(html[data-theme="board"]) .mg-thumb { border-radius: 10px; }
+:where(html[data-theme="board"]) .mg-card:hover .mg-thumb { border-color: var(--bb-ink); }
+:where(html[data-theme="board"]) .mg-card:focus-visible { outline-color: var(--bb-ink); }
 :where(html[data-theme="board"]) .kv dd { color: var(--bb-ink); }
 
 /* Guide grid: tinted program tiles on paper; the now line in the accent. */
