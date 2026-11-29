@@ -210,7 +210,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-crt__grain, .bb-crt__fx::after { animation: none !important; }
   .bb-crt__fx::after { display: none; }
 }
-.bb-hero__aside { grid-area: aside; align-self: end; display: grid; gap: 16px; min-width: 0; }   /* bottom edge lines up with the readouts */
+.bb-hero__aside { grid-area: aside; align-self: start; display: grid; gap: 16px; min-width: 0; }   /* sits just under the picture's tech line */
 .bb-tech { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-hero__copy { grid-area: copy; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .bb-live {
@@ -244,10 +244,9 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-readouts dt { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-readouts dd { margin: 4px 0 0; font-family: var(--bb-mono); font-size: clamp(20px, 2vw, 28px); font-weight: 500; font-variant-numeric: tabular-nums; }
 .bb-readouts .is-key dd { font-weight: 700; color: var(--bb-accent); }   /* time left: the number that matters */
-.bb-reason {
-  display: grid; gap: 6px; padding: 14px 18px; border-left: 4px solid var(--bb-ink); border-radius: 0 12px 12px 0;
-  background: var(--bb-chip); font-size: 16px; line-height: 1.45; color: var(--bb-ink-2);
-}
+/* A quiet caption under the picture, not a card: it explains the program without competing with it. */
+.bb-reason { display: grid; gap: 4px; font-size: 14px; line-height: 1.45; color: var(--bb-muted); }
+.bb-reason .bb-label { font-size: 11px; color: var(--bb-muted); opacity: 0.8; }
 
 /* During an ad break: the commercial on air, in one quiet line above the program coming back. */
 .bb-airing { font-size: 15px; color: var(--bb-muted); margin-bottom: -8px; }
