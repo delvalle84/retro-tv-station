@@ -227,11 +227,13 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-alert li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 16px; font-weight: 500; min-height: 28px; }
 .bb-alert button { flex: none; }
 
-/* 2. Up next (large) and later (list). */
+/* 2. Up next (large) and later (list), set apart from what's on now in its own card. */
 .bb-next {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px;
-  padding-top: 32px; border-top: 1px solid var(--bb-line-strong);
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 40px;
+  margin-top: 16px; padding: 28px 32px 32px;
+  background: var(--bb-card); border: 1px solid var(--bb-line); border-radius: 16px;
 }
+.bb-next__head { grid-column: 1 / -1; }
 .bb-next__main { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 24px; align-items: center; }
 .bb-next__still .bb-still__mark { font-size: 28px; }
 .bb-next__copy { display: grid; gap: 10px; min-width: 0; }
@@ -310,7 +312,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-hero__window { margin-left: 0; }
   .bb-readouts > div { padding: 10px 12px; }
   .bb-readouts dt { font-size: 10px; letter-spacing: 0.1em; }
-  .bb-next { padding-top: 24px; }
+  .bb-next { margin-top: 0; padding: 20px; gap: 20px; }
   .bb-next__main { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; }
   .bb-next__still .bb-still__mark { font-size: 18px; }
   .bb-later li { grid-template-columns: 56px minmax(0, 1fr); }

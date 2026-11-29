@@ -156,7 +156,8 @@ export function BlockBoard() {
         </section>
 
         {/* 2. What's next, then the rest of the evening */}
-        <section className="bb-next" aria-label="Coming up">
+        <section className="bb-next" aria-labelledby="bb-next-title">
+          <h2 className="bb-label bb-label--lg bb-next__head" id="bb-next-title">Coming up</h2>
           {upNext ? (
             <article className="bb-next__main">
               <Still mediaId={upNext.media_id} label="" className="bb-next__still" />
