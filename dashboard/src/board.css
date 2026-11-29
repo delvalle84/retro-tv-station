@@ -3,8 +3,8 @@
    IBM Plex Mono for times and labels.
    Hierarchy: the program on air is the hero (largest still, largest type, progress), up next is second,
    today's blocks are a quiet strip at the bottom.
-   main.tsx sets data-theme="board" on <html> under /board; everything else is scoped under .board so the
-   console's own styles (used by the other tabs) stay as they are. */
+   main.tsx sets data-theme="board" on <html> under /board. This file styles the frame (BoardShell) and the
+   On Air board; theme-board.css restyles the console's other pages to match. */
 
 html[data-theme="board"] {
   --bb-page: #e9e7e2;
@@ -27,8 +27,6 @@ html[data-theme="board"] {
   color-scheme: light;
 }
 html[data-theme="board"] body { background: var(--bb-page); }
-/* The console's own tabs still render dark under /board, so only paint light while the board is showing. */
-html[data-theme="board"] body:not(:has(.board)) { background: var(--bg); color-scheme: dark; }
 
 .board {
   max-width: 1440px;
@@ -72,18 +70,27 @@ html[data-theme="board"] body:not(:has(.board)) { background: var(--bg); color-s
   font-style: normal; color: var(--bb-frame); background: var(--bb-ink);
   padding: 2px 8px 4px; border-radius: 4px; letter-spacing: -0.03em;
 }
-.bb-nav { display: flex; gap: 12px; }
+.bb-nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .bb-pill {
-  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 20px; border-radius: 12px;
-  background: var(--bb-chip); font-size: 16px; font-weight: 500; transition: background .2s var(--bb-ease);
+  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 12px;
+  background: var(--bb-chip); font-size: 15px; font-weight: 500; white-space: nowrap; transition: background .2s var(--bb-ease);
 }
 .bb-pill:hover { background: var(--bb-line); }
-.bb-pill svg { width: 16px; height: 16px; fill: currentColor; }
+.bb-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bb-pill .bb-dot { width: 9px; height: 9px; }
 .bb-pill--on, .bb-pill--on:hover { background: var(--bb-accent); color: var(--bb-on-accent); }
+/* Away from On Air, a compact reminder of what's on, linking back. */
+.bb-mini { display: grid; gap: 4px; min-width: 0; max-width: 260px; margin-left: auto; padding-left: 24px; border-left: 2px solid var(--bb-ink); }
+.bb-mini .bb-label { display: inline-flex; align-items: center; gap: 8px; color: var(--bb-accent); font-weight: 600; }
+.bb-mini .bb-dot { width: 8px; height: 8px; }
+.bb-mini__title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-mini + .bb-time { margin-left: 0; padding-left: 24px; border-left: 2px solid var(--bb-ink); }
 .bb-time { display: grid; gap: 4px; margin-left: auto; text-align: right; }
 .bb-time__clock { font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* ---------- Body ---------- */
+.bb-main { padding: 32px 40px 40px; min-width: 0; }
+.bb-main--onair { padding: 0; }
 .bb-body { display: grid; gap: 32px; padding: 32px 40px 40px; }
 .bb-empty { padding: 24px; color: var(--bb-muted); border: 1px dashed var(--bb-line-strong); border-radius: 12px; }
 
@@ -166,9 +173,15 @@ html[data-theme="board"] body:not(:has(.board)) { background: var(--bg); color-s
 .bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
 
 /* ---------- Narrower screens ---------- */
+@media (max-width: 1360px) {
+  .bb-top { flex-wrap: wrap; row-gap: 16px; }
+  .bb-nav { order: 3; width: 100%; }
+  .bb-mini { margin-left: auto; }
+}
 @media (max-width: 1100px) {
-  .bb-top { padding: 16px 24px; gap: 20px; }
-  .bb-body { padding: 24px; }
+  .bb-top { padding: 16px 24px; gap: 16px 20px; }
+  .bb-main, .bb-body { padding: 24px; }
+  .bb-main--onair { padding: 0; }
   .bb-hero, .bb-next { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .bb-hero__still { aspect-ratio: 16 / 9; }
 }
@@ -176,8 +189,11 @@ html[data-theme="board"] body:not(:has(.board)) { background: var(--bg); color-s
   .board { margin: 0; border-radius: 0; border-inline: 0; }
   .bb-top { flex-wrap: wrap; padding: 16px; gap: 12px 16px; }
   .bb-logo { font-size: 28px; }
-  .bb-nav { order: 3; width: 100%; }
-  .bb-pill { height: 40px; flex: 1; justify-content: center; font-size: 15px; }
+  .bb-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .bb-pill { height: 40px; padding: 0 14px; font-size: 14px; }
+  .bb-mini { display: none; }
+  .bb-main { padding: 16px; }
+  .bb-main--onair { padding: 0; }
   .bb-time__clock { font-size: 30px; }
   .bb-time .bb-label { font-size: 10px; letter-spacing: 0.12em; }
   .bb-body { padding: 16px; gap: 24px; }

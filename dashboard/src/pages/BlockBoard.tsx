@@ -1,11 +1,11 @@
 // Block Board, served at /board: a light, print-like On Air screen (see board.css).
 // Reading order is the point: what's on now is the hero, what's next comes second, and today's blocks are a
-// compact strip underneath for context. It replaces the On Air screen only; the other tabs open the console.
-import { useEffect, useMemo, useState } from "react";
+// compact strip underneath for context. BoardShell frames every section under /board with a light top bar;
+// the other sections are the regular console pages, restyled light by theme-board.css.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { episodeLabel, hm, hmsClock, minToTime, pad, stationDate, stationMidnight } from "../format";
 import { useStation, useTick } from "../station";
-import "../board.css";
 
 /** Today's weekday in the blocks' numbering (Mon = 0). */
 const weekday = (ts: number, tz: number) => (stationDate(ts, tz).getUTCDay() + 6) % 7;
@@ -40,17 +40,15 @@ function Still({ mediaId, label, className = "" }: { mediaId: number | null; lab
 }
 
 export function BlockBoard() {
-  const { status, linkOk, tz } = useStation();
+  const { status, tz } = useStation();
   const now = useTick(1000);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const name = status?.station.name ?? "UHF 13";
-  const channel = status?.station.channel ?? 13;
   const on = status?.on_air ?? null;
   const next = status?.next_program ?? null;
   const later = (status?.later ?? []).slice(0, 3);
   const midnight = stationMidnight(now, tz);
 
-  useEffect(() => { document.title = on ? `${showName(on)} · ${name}` : `${name} · On Air`; }, [on?.id, name]);
   useEffect(() => { api.blocks().then(setBlocks).catch(() => setBlocks([])); }, []);
 
   const today = useMemo(() => {
@@ -64,25 +62,7 @@ export function BlockBoard() {
 
 
   return (
-    <div className="board">
-      <header className="bb-top">
-        <a className="bb-logo" href="#/onair" aria-label={name}>
-          <span>{name.replace(/\s*\d+\s*$/, "") || "UHF"}</span><b>{pad(channel)}</b>
-        </a>
-        <nav className="bb-nav" aria-label="Sections">
-          <a className="bb-pill bb-pill--on" href="#/onair" aria-current="page"><span className="bb-dot" aria-hidden="true" />On Air</a>
-          <a className="bb-pill" href="#/guide">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h3v3H2zM6.5 2h3v3h-3zM11 2h3v3h-3zM2 6.5h3v3H2zM6.5 6.5h3v3h-3zM11 6.5h3v3h-3zM2 11h3v3H2zM6.5 11h3v3h-3zM11 11h3v3h-3z" /></svg>
-            Guide
-          </a>
-        </nav>
-        <div className="bb-time">
-          <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>
-          <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>
-        </div>
-      </header>
-
-      <main className="bb-body">
+    <div className="bb-body">
         {/* 1. What's on now */}
         <section className="bb-hero" aria-labelledby="bb-now-title">
           <Still mediaId={on?.media_id ?? null} label={on?.block ?? ""} className="bb-hero__still" />
@@ -166,7 +146,54 @@ export function BlockBoard() {
             </ol>
           </section>
         )}
-      </main>
+    </div>
+  );
+}
+
+/** The /board frame: logo, a pill for every section, what's on (away from On Air), and the station clock. */
+export function BoardShell({ route, routes, icons, children }: {
+  route: string; routes: readonly { id: string; label: string }[]; icons: Record<string, string>; children: ReactNode;
+}) {
+  const { status, linkOk, tz } = useStation();
+  const now = useTick(1000);
+  const name = status?.station.name ?? "UHF 13";
+  const channel = status?.station.channel ?? 13;
+  const on = status?.on_air ?? null;
+  const label = routes.find((r) => r.id === route)?.label ?? "";
+
+  useEffect(() => {
+    document.title = route === "onair" && on ? `${showName(on)} · ${name}` : `${label} · ${name}`;
+  }, [route, on?.id, name, label]);
+
+  return (
+    <div className="board">
+      <header className="bb-top">
+        <a className="bb-logo" href="#/onair" aria-label={`${name}, On Air`}>
+          <span>{name.replace(/\s*\d+\s*$/, "") || "UHF"}</span><b>{pad(channel)}</b>
+        </a>
+        <nav className="bb-nav" aria-label="Sections">
+          {routes.map((r) => (
+            <a key={r.id} href={`#/${r.id}`} className={`bb-pill ${r.id === route ? "bb-pill--on" : ""}`}
+               aria-current={r.id === route ? "page" : undefined}>
+              {r.id === "onair"
+                ? <span className="bb-dot" aria-hidden="true" />
+                : <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[r.id]} /></svg>}
+              {r.label}
+            </a>
+          ))}
+        </nav>
+        {route !== "onair" && (
+          <a className="bb-mini" href="#/onair">
+            <span className="bb-label"><span className="bb-dot" aria-hidden="true" /> On air</span>
+            <span className="bb-mini__title">{on ? showName(on) : status ? "Off the air" : "Connecting…"}</span>
+          </a>
+        )}
+        <div className="bb-time">
+          <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>
+          <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>
+        </div>
+      </header>
+      <main className={`bb-main bb-main--${route}`}>{children}</main>
     </div>
   );
 }

@@ -1,0 +1,152 @@
+/* The console's pages (Guide, Library, Blocks, Director, Settings) in the Block Board's light look.
+   Applies under /board only (main.tsx sets data-theme="board" on <html>).
+
+   Most of the console is drawn from tokens, so the bulk of the work is re-pointing them at the board's
+   paper-and-ink palette: --cream (the console's brightest text) becomes ink, panels become cards, insets
+   become a slightly darker paper. The accent is always the board orange: the phosphor choice is a dark-screen
+   setting, so it's pinned here (and Settings hides it under /board).
+
+   Specificity: the tokens use html[data-theme][...] so they beat styles.css's :root and :root[data-phosphor].
+   Every other rule wraps the scope in :where(), adding no specificity, so each override ties with the rule
+   it replaces and wins by coming later, leaving styles.css's own cascade intact. */
+
+html[data-theme="board"],
+html[data-theme="board"][data-phosphor] {
+  --bg: var(--bb-page);
+  --bg-texture: transparent;
+  --panel: var(--bb-card);
+  --panel-head: var(--bb-card);
+  --inset: #f0eee9;
+  --tile: #efede8;
+  --tile-hover: #e6e3dd;
+  --raised-top: var(--bb-chip);
+  --raised-bottom: var(--bb-chip);
+  --line: var(--bb-line);
+  --line-strong: var(--bb-line-strong);
+  --cream: var(--bb-ink);
+  --text: var(--bb-ink-2);
+  --dim: var(--bb-muted);
+  --faint: #9a968e;
+  --phos: var(--bb-accent);
+  --phos-deep: #d9550a;
+  --on-phos: var(--bb-on-accent);
+  --glow: transparent;
+  --glow-soft: transparent;
+  --orange: #c2410c;
+  --red: #e5370f;
+  --teal: #2f4fd6;
+  --green: #1f8f4e;
+  --display: var(--bb-sans);
+  --mono: var(--bb-mono);
+  --radius: 12px;
+}
+
+:where(html[data-theme="board"]) body { background: var(--bb-page); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* Panels: cards on paper, no inset highlights or heavy shadows. */
+:where(html[data-theme="board"]) .panel { box-shadow: none; border-color: var(--bb-line); }
+:where(html[data-theme="board"]) .panel-head { min-height: 52px; padding: var(--s16) var(--s24); background: transparent; }
+:where(html[data-theme="board"]) .panel-head h2 { font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.22em; color: var(--bb-ink); }
+:where(html[data-theme="board"]) .slashes { display: none; }
+:where(html[data-theme="board"]) .panel-head h2::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--bb-accent);
+}
+:where(html[data-theme="board"]) .panel-aside { font-family: var(--bb-mono); color: var(--bb-muted); }
+:where(html[data-theme="board"]) .panel-body { padding: var(--s16) var(--s24) var(--s24); }
+:where(html[data-theme="board"]) .label { font-family: var(--bb-mono); color: var(--bb-muted); }
+
+/* Display type: heavy grotesk, no condensing or skew; titles in mixed case like the board. */
+:where(html[data-theme="board"]) :is(.title, .feature-title, .empty-title, .drawer-head h2, .card-title, .setup-lead) {
+  font-family: var(--bb-sans); font-stretch: 100%; font-style: normal; font-weight: 800; letter-spacing: -0.02em; text-shadow: none;
+}
+:where(html[data-theme="board"]) .drawer-head h2 { font-size: 26px; }
+:where(html[data-theme="board"]) .card-title { font-size: 22px; }
+:where(html[data-theme="board"]) .empty-title { font-size: 24px; }
+:where(html[data-theme="board"]) .setup-lead { color: var(--bb-ink); }
+:where(html[data-theme="board"]) .block-notes,
+:where(html[data-theme="board"]) ::placeholder { font-style: normal; }
+
+/* Buttons: pills like the board's tabs. Primary is solid orange. */
+:where(html[data-theme="board"]) button {
+  font-family: var(--bb-sans); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--bb-ink); background: var(--bb-chip); border: 1px solid transparent; border-bottom-color: transparent;
+  border-radius: 12px; box-shadow: none; transition: background .2s var(--bb-ease), border-color .2s var(--bb-ease);
+}
+:where(html[data-theme="board"]) button:hover { color: var(--bb-ink); background: var(--bb-line); border-color: transparent; }
+:where(html[data-theme="board"]) button:active { background: var(--bb-line-strong); }
+:where(html[data-theme="board"]) button.primary { background: var(--bb-accent); color: var(--bb-on-accent); border-color: var(--bb-accent); box-shadow: none; }
+:where(html[data-theme="board"]) button.primary:hover { color: var(--bb-on-accent); background: var(--bb-accent); filter: brightness(1.06); }
+:where(html[data-theme="board"]) button.attention { color: var(--orange); border-color: var(--orange); box-shadow: none; background: transparent; }
+:where(html[data-theme="board"]) button.ghost { background: transparent; color: var(--bb-muted); }
+:where(html[data-theme="board"]) button.ghost:hover { background: var(--bb-chip); color: var(--bb-ink); }
+:where(html[data-theme="board"]) button.small { font-size: 13px; border-radius: 10px; }
+:where(html[data-theme="board"]) button.link-button,
+:where(html[data-theme="board"]) button.link-button:hover { background: none; border: 0; }
+
+/* Fields: white wells with a hairline, orange focus. */
+:where(html[data-theme="board"]) :is(input, select, textarea) {
+  background-color: #fff; color: var(--bb-ink); border-color: var(--bb-line-strong); border-radius: 10px; font-family: var(--bb-sans);
+}
+:where(html[data-theme="board"]) :is(input, select, textarea):focus { border-color: var(--bb-accent); }
+:where(html[data-theme="board"]) :is(input[type="datetime-local"], input[type="time"]) { color-scheme: light; font-family: var(--bb-mono); }
+
+/* Segmented controls and toggle chips: the active one is a solid pill. */
+:where(html[data-theme="board"]) .segmented { background: var(--bb-chip); border-color: transparent; border-radius: 12px; padding: 3px; gap: 2px; }
+:where(html[data-theme="board"]) .segmented button { border-radius: 9px; min-height: 36px; font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bb-ink-2); }
+:where(html[data-theme="board"]) .segmented button + button { border-left: 0; }
+:where(html[data-theme="board"]) .segmented button:hover { background: var(--bb-line); }
+:where(html[data-theme="board"]) .segmented button.on { background: var(--bb-ink); color: var(--bb-frame); box-shadow: none; }
+:where(html[data-theme="board"]) .chip-toggle { background: var(--bb-chip); color: var(--bb-ink-2); border-color: transparent; }
+:where(html[data-theme="board"]) .chip-toggle.on { background: var(--bb-accent); color: var(--bb-on-accent); border-color: var(--bb-accent); }
+:where(html[data-theme="board"]) .chip { color: var(--bb-on-accent); border-radius: 999px; }
+:where(html[data-theme="board"]) .badge { border-radius: 999px; font-family: var(--bb-mono); }
+:where(html[data-theme="board"]) .badge.warn { border-color: currentColor; }
+:where(html[data-theme="board"]) .swatch-btn.on { border-color: var(--bb-ink); box-shadow: 0 0 0 2px var(--bb-card); }
+
+/* Thumbnails: black and white, like the board's stills. */
+:where(html[data-theme="board"]) .thumb { filter: grayscale(1) contrast(1.05); border-radius: 6px; border-color: var(--bb-line); background: var(--bb-still); }
+:where(html[data-theme="board"]) .thumb-empty {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 35% 25%, #3a3a3d, var(--bb-still) 65%, #0e0e0f);
+}
+:where(html[data-theme="board"]) .card-thumb { border-radius: 0; }
+
+/* Lists and rows. */
+:where(html[data-theme="board"]) button.mt-row:hover,
+:where(html[data-theme="board"]) .picker-list button:hover { background: var(--bb-frame); color: var(--bb-ink); }
+:where(html[data-theme="board"]) .mt-title { font-weight: 600; }
+:where(html[data-theme="board"]) .kv dd { color: var(--bb-ink); }
+
+/* Guide grid: tinted program tiles on paper; the now line in the accent. */
+:where(html[data-theme="board"]) .gridline { border-top-color: var(--bb-line); }
+:where(html[data-theme="board"]) .gridline.half { border-top-color: color-mix(in srgb, var(--bb-line) 60%, transparent); }
+:where(html[data-theme="board"]) .g-item {
+  background: color-mix(in srgb, var(--block, var(--phos)) 12%, #fff); border-color: var(--bb-line);
+  border-radius: 8px; color: var(--bb-ink-2);
+}
+:where(html[data-theme="board"]) .g-item:hover { background: color-mix(in srgb, var(--block, var(--phos)) 20%, #fff); color: var(--bb-ink); border-color: var(--bb-line-strong); }
+:where(html[data-theme="board"]) .g-item.on-air { background: color-mix(in srgb, var(--bb-accent) 16%, #fff); border-color: var(--bb-accent); box-shadow: inset 4px 0 0 var(--block, var(--phos)); }
+:where(html[data-theme="board"]) .g-item.locked { background-image: linear-gradient(135deg, rgba(194, 65, 12, 0.1), transparent 40%); }
+:where(html[data-theme="board"]) .g-title { font-family: var(--bb-sans); font-weight: 700; color: var(--bb-ink); }
+:where(html[data-theme="board"]) .g-break { background: repeating-linear-gradient(135deg, rgba(119, 116, 109, 0.22) 0 3px, transparent 3px 7px); }
+:where(html[data-theme="board"]) .now-line { border-top-color: var(--bb-accent); box-shadow: none; }
+:where(html[data-theme="board"]) .now-line span { background: var(--bb-accent); color: var(--bb-on-accent); }
+
+/* Blocks week chart, Director and setup boxes. */
+:where(html[data-theme="board"]) .week-track { background-color: #fff; border-radius: 8px; }
+:where(html[data-theme="board"]) .week-seg { border-radius: 6px; background: color-mix(in srgb, var(--block) 18%, #fff); font-family: var(--bb-mono); }
+
+/* Drawer and toasts: light sheets over a soft scrim. */
+:where(html[data-theme="board"]) .drawer-scrim { background: rgba(20, 20, 20, 0.28); }
+:where(html[data-theme="board"]) .drawer { background: var(--bb-frame); box-shadow: -20px 0 50px rgba(0, 0, 0, 0.18); }
+:where(html[data-theme="board"]) .drawer-head { background: var(--bb-frame); padding: var(--s16) var(--s24); }
+:where(html[data-theme="board"]) .toast { background: var(--bb-ink); color: var(--bb-frame); border-color: var(--bb-ink); box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.4); }
+:where(html[data-theme="board"]) .toast.error { color: #ffb08a; }
+
+/* On Air's monitor and meter (shown if the console's own On Air is ever used here). */
+:where(html[data-theme="board"]) .monitor { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
+:where(html[data-theme="board"]) .meter-fill { background: var(--bb-accent); }
+:where(html[data-theme="board"]) .monitor-tag { box-shadow: none; }
+:where(html[data-theme="board"]) .cell dd.ok::before { box-shadow: none; }
+:where(html[data-theme="board"]) .reason { background: color-mix(in srgb, var(--teal) 6%, #fff); }

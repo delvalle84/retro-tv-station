@@ -7,7 +7,7 @@ import { LibraryPage } from "./pages/Library";
 import { BlocksPage } from "./pages/Blocks";
 import { SettingsPage } from "./pages/Settings";
 import { DirectorPage } from "./pages/Director";
-import { BlockBoard } from "./pages/BlockBoard";
+import { BlockBoard, BoardShell } from "./pages/BlockBoard";
 
 // Simple line icons, drawn on a 24x24 grid and stroked with the tab's text color.
 const ICONS: Record<string, string> = {
@@ -94,9 +94,15 @@ function Masthead({ route }: { route: RouteId }) {
 
 export function App() {
   const route = useHashRoute();
-  // Under /board the On Air screen is the Block Board; every other tab is the regular console.
-  if (route === "onair" && document.documentElement.dataset.theme === "board") return <BlockBoard />;
   const Page = ROUTES.find((r) => r.id === route)!.page;
+  // Under /board every section sits in the light Block Board frame, and On Air is the board itself.
+  if (document.documentElement.dataset.theme === "board") {
+    return (
+      <BoardShell route={route} routes={ROUTES} icons={ICONS}>
+        {route === "onair" ? <BlockBoard /> : <Page />}
+      </BoardShell>
+    );
+  }
   return (
     <div className="console">
       <Masthead route={route} />

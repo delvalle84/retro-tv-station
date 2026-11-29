@@ -158,7 +158,8 @@ export function SettingsPage() {
         </p>
       </Panel>
       <PicturePanel />
-      <DisplayPanel />
+      {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
+      {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
       <div className="settings-grid">
         {settings && Object.entries(settings).filter(([, v]) => typeof v === "object").map(([section, values], i) => (
           <Panel key={section} num={String(i + 1).padStart(2, "0")} title={LABELS[section] ?? section}>
