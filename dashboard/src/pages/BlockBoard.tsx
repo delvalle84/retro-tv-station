@@ -1,11 +1,12 @@
 // Block Board, served at /board: a light, print-like On Air screen (see board.css).
-// Reading order is the point: what's on now is the hero, what's next comes second, and today's blocks are a
-// compact strip underneath for context. BoardShell frames every section under /board with a light top bar;
+// Reading order is the point: what's on now is the hero, what's next comes second, today's blocks are a
+// compact strip underneath, and the station's health and log come last (with a banner up top if something
+// needs attention). During an ad break the hero shows the program coming back, not the commercial. BoardShell frames every section under /board with a light top bar;
 // the other sections are the regular console pages, restyled light by theme-board.css.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
-import { subline, synopsis } from "./OnAir";
+import { StationStatus, subline, synopsis, TransmitterLog } from "./OnAir";
 import { getBoardMode, setBoardMode, type BoardMode } from "../boardMode";
 import { useStation, useTick } from "../station";
 
@@ -38,13 +39,29 @@ export function BlockBoard() {
   const { status, tz } = useStation();
   const now = useTick(1000);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
+  const [recent, setRecent] = useState<Entry[]>([]);
   const name = status?.station.name ?? "UHF 13";
   const on = status?.on_air ?? null;
   const next = status?.next_program ?? null;
-  const later = (status?.later ?? []).slice(0, 3);
   const midnight = stationMidnight(now, tz);
 
   useEffect(() => { api.blocks().then(setBlocks).catch(() => setBlocks([])); }, []);
+  // The last few hours of the schedule, to find where an ad break started.
+  useEffect(() => {
+    if (!status) return;
+    api.guide(status.server_time - 3 * 3600, 4).then((g) => setRecent(g.entries)).catch(() => {});
+  }, [on?.id, !!status]);
+
+  // An ad break (commercials and station IDs) runs until the next program. Then the hero features the program
+  // coming back, with the break's own countdown, and "Up next" moves on to the one after.
+  const inBreak = !!on && !!next && (on.kind === "commercial" || on.kind === "bumper");
+  // The break began when the last program before it ended (or with this entry, if that isn't loaded yet).
+  const programEnds = recent.filter((e) => (e.kind === "program" || e.kind === "short") && e.end <= now).map((e) => e.end);
+  const breakStart = inBreak ? (programEnds.length ? Math.max(...programEnds) : on!.start) : 0;
+  const featured = inBreak ? next : on;
+  const upNext = inBreak ? status?.later[0] ?? null : next;
+  const later = (status?.later ?? []).slice(inBreak ? 1 : 0, inBreak ? 4 : 3);
+  const span = inBreak ? { start: breakStart, end: next!.start } : on ? { start: on.start, end: on.end } : null;
 
   const today = useMemo(() => {
     const day = weekday(now, tz);
@@ -52,49 +69,59 @@ export function BlockBoard() {
   }, [blocks, Math.floor((now + tz) / 86400), tz]);
 
   const nowMin = (now - midnight) / 60;
-  const tech = on ? [
+  const tech = on && !inBreak ? [
     on.width && on.height ? `${on.width}×${on.height}` : null, on.video_codec, on.audio_codec,
     `Entry #${on.id}`, on.media_id ? `Media #${on.media_id}` : null,
   ].filter(Boolean) as string[] : [];
-  const elapsed = on ? Math.min(on.duration, Math.max(0, now - on.start)) : 0;
-  const pct = on && on.duration > 0 ? (elapsed / on.duration) * 100 : 0;
+  const length = span ? Math.max(0, span.end - span.start) : 0;
+  const elapsed = span ? Math.min(length, Math.max(0, now - span.start)) : 0;
+  const pct = length > 0 ? (elapsed / length) * 100 : 0;
 
 
   return (
     <div className="bb-body">
-        {/* 1. What's on now */}
-        <section className="bb-hero" aria-labelledby="bb-now-title">
+        <HealthBanner />
+
+        {/* 1. What's on now (or, during a break, the program coming back) */}
+        <section className={`bb-hero ${inBreak ? "is-break" : ""}`} aria-labelledby="bb-now-title">
           <div className="bb-hero__media">
-            <Still mediaId={on?.media_id ?? null} label={on?.block ?? ""} className="bb-hero__still" />
-            {on && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
+            <Still mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} className="bb-hero__still" />
+            {tech.length > 0 && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
           </div>
           <div className="bb-hero__copy">
             <div className="bb-eyebrow">
-              <span className="bb-live"><span className="bb-dot" aria-hidden="true" />{on ? "On air now" : "Stand by"}</span>
-              {on && <span className="bb-label bb-label--ink">{KIND_LABEL[on.kind]}{!on.series_title && on.year ? ` · ${on.year}` : ""}</span>}
-              {on?.block && <span className="bb-label">{on.block}</span>}
-              {on && <span className="bb-label bb-hero__window">{hm(on.start, tz)} → {hm(on.end, tz)}</span>}
+              <span className="bb-live"><span className="bb-dot" aria-hidden="true" />
+                {inBreak ? "In a break" : on ? "On air now" : "Stand by"}
+              </span>
+              {inBreak && <span className="bb-label bb-label--ink">Back at {hm(next!.start, tz)}</span>}
+              {!inBreak && on && <span className="bb-label bb-label--ink">{KIND_LABEL[on.kind]}{!on.series_title && on.year ? ` · ${on.year}` : ""}</span>}
+              {featured?.block && <span className="bb-label">{featured.block}</span>}
+              {!inBreak && on && <span className="bb-label bb-hero__window">{hm(on.start, tz)} → {hm(on.end, tz)}</span>}
             </div>
+            {inBreak && (
+              <p className="bb-airing">Now airing: <b>{on!.title}</b> · {KIND_LABEL[on!.kind]}. Coming back:</p>
+            )}
             <h1 className="bb-hero__title" id="bb-now-title">
-              {on ? showName(on) : status ? "Off the air" : "Acquiring signal…"}
+              {featured ? showName(featured) : status ? "Off the air" : "Acquiring signal…"}
             </h1>
-            {on && subline(on) && <p className="bb-hero__sub">{subline(on)}</p>}
-            {on?.info && <p className="bb-hero__info">{synopsis(on)}</p>}
-            {on && (
+            {featured && subline(featured) && <p className="bb-hero__sub">{subline(featured)}</p>}
+            {featured?.info && <p className="bb-hero__info">{synopsis(featured)}</p>}
+            {span && (
               <div className="bb-progress">
-                <div className="bb-progress__bar" role="progressbar" aria-label="Time through this program"
+                <div className="bb-progress__bar" role="progressbar"
+                     aria-label={inBreak ? "Time through this break" : "Time through this program"}
                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
                   <span style={{ width: `${pct}%` }} />
                 </div>
                 <dl className="bb-readouts">
-                  <div><dt>Elapsed</dt><dd>{hms(elapsed)}</dd></div>
-                  <div className="is-key"><dt>Remaining</dt><dd>{hms(on.duration - elapsed)}</dd></div>
-                  <div><dt>Slot length</dt><dd>{hms(on.duration)}</dd></div>
+                  <div><dt>{inBreak ? "Break so far" : "Elapsed"}</dt><dd>{hms(elapsed)}</dd></div>
+                  <div className="is-key"><dt>{inBreak ? "Back in" : "Remaining"}</dt><dd>{hms(length - elapsed)}</dd></div>
+                  <div><dt>{inBreak ? "Break length" : "Slot length"}</dt><dd>{hms(length)}</dd></div>
                 </dl>
               </div>
             )}
-            {on?.reason && (
-              <p className="bb-reason"><span className="bb-label">Why this is on</span>{on.reason}</p>
+            {featured?.reason && (
+              <p className="bb-reason"><span className="bb-label">Why this is on</span>{featured.reason}</p>
             )}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>
@@ -102,17 +129,17 @@ export function BlockBoard() {
 
         {/* 2. What's next, then the rest of the evening */}
         <section className="bb-next" aria-label="Coming up">
-          {next ? (
+          {upNext ? (
             <article className="bb-next__main">
-              <Still mediaId={next.media_id} label="" className="bb-next__still" />
+              <Still mediaId={upNext.media_id} label="" className="bb-next__still" />
               <div className="bb-next__copy">
                 <div className="bb-eyebrow">
-                  <span className="bb-label bb-label--accent">Up next</span>
-                  <span className="bb-label">{hm(next.start, tz)} · {until(next.start - now)}</span>
+                  <span className="bb-label bb-label--ink">{inBreak ? "After that" : "Up next"}</span>
+                  <span className="bb-label">{hm(upNext.start, tz)} · {until(upNext.start - now)}</span>
                 </div>
-                <h2 className="bb-next__title">{showName(next)}</h2>
-                {subline(next) && <p className="bb-next__sub">{subline(next)}</p>}
-                {next.info && <p className="bb-next__info">{synopsis(next)}</p>}
+                <h2 className="bb-next__title">{showName(upNext)}</h2>
+                {subline(upNext) && <p className="bb-next__sub">{subline(upNext)}</p>}
+                {upNext.info && <p className="bb-next__info">{synopsis(upNext)}</p>}
               </div>
             </article>
           ) : (
@@ -154,6 +181,56 @@ export function BlockBoard() {
             </ol>
           </section>
         )}
+
+        {/* 4. The station itself: health, controls and the transmitter log */}
+        {status && (
+          <section className="bb-station" id="bb-station" aria-label="Station">
+            <StationStatus />
+            <TransmitterLog />
+          </section>
+        )}
+    </div>
+  );
+}
+
+/** Shown only when something needs attention: no link, playout not running, player down, schedule running
+ *  out, or a recent fault. Offers the fix where there is one, and a jump to the station details. */
+function HealthBanner() {
+  const { status, linkOk, tz, act } = useStation();
+  if (!status) return null;
+  const e = status.engine;
+  const issues: { text: string; fix?: { label: string; run: () => void } }[] = [];
+  if (!linkOk) issues.push({ text: "Lost contact with the station. Showing the last known state." });
+  if (e && e.mode !== "on_air" && e.mode !== "slate") issues.push({ text: `Playout is ${e.mode.replace("_", " ")}.` });
+  if (e && e.backend !== "simulate" && !e.player_alive) {
+    issues.push({ text: "The player is down.", fix: { label: "Restart player", run: () => act("Player restart", api.restartPlayer) } });
+  }
+  const covered = status.schedule.coverage_end;
+  if (!covered || covered - status.server_time < 6 * 3600) {
+    issues.push({
+      text: covered ? `The schedule runs out at ${hm(covered, tz)}.` : "Nothing is scheduled.",
+      fix: { label: "Rebuild schedule", run: () => act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`) },
+    });
+  }
+  if (e?.last_error && status.server_time - e.last_error.ts < 3600) {
+    issues.push({ text: `Fault at ${hm(e.last_error.ts, tz)}: ${e.last_error.msg}` });
+  }
+  if (issues.length === 0) return null;
+  return (
+    <div className="bb-alert" role="alert">
+      <span className="bb-alert__icon" aria-hidden="true">!</span>
+      <ul>
+        {issues.map((i) => (
+          <li key={i.text}>
+            <span>{i.text}</span>
+            {i.fix && <button type="button" className="small" onClick={i.fix.run}>{i.fix.label}</button>}
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="ghost small"
+              onClick={() => document.getElementById("bb-station")?.scrollIntoView({ behavior: "smooth" })}>
+        Station details ↓
+      </button>
     </div>
   );
 }

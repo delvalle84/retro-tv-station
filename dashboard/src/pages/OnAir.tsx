@@ -147,7 +147,7 @@ function episodeTitle(title: string, series: string): string {
   return t;
 }
 
-function StationStatus() {
+export function StationStatus() {
   const { status, tz, act } = useStation();
   const s = status!;
   const e = s.engine;
@@ -190,7 +190,7 @@ function StationStatus() {
   );
 }
 
-function TransmitterLog() {
+export function TransmitterLog() {
   const { status, tz } = useStation();
   const lines = status!.engine?.log ?? [];
   return (

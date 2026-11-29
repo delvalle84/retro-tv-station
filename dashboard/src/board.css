@@ -2,7 +2,9 @@
    what's live, black-and-white stills like an old TV listings magazine. Heavy Inter Tight for names,
    IBM Plex Mono for times and labels.
    Hierarchy: the program on air is the hero (largest still, largest type, progress), up next is second,
-   today's blocks are a quiet strip at the bottom.
+   today's blocks are a quiet strip, and the station's status and log come last.
+   Orange means live and nothing else: the on-air tag and dot, the progress bar, the live block, the guide's
+   now line. Selection and actions (current tab, primary buttons) are ink.
    main.tsx sets data-theme="board" on <html> under /board. This file styles the frame (BoardShell) and the
    On Air board; theme-board.css restyles the console's other pages to match. */
 
@@ -88,7 +90,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .board a { color: inherit; text-decoration: none; }
 .board h1, .board h2, .board p, .board ol { margin: 0; }
 .board ol { list-style: none; padding: 0; }
-.board :focus-visible { outline: 2px solid var(--bb-accent); outline-offset: 3px; }
+.board :focus-visible { outline: 2px solid var(--bb-ink); outline-offset: 3px; }
 .bb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .bb-label {
@@ -96,7 +98,6 @@ html[data-theme="board"] body { background: var(--bb-page); }
   letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted);
 }
 .bb-label--lg { font-size: 13px; font-weight: 600; letter-spacing: 0.22em; color: var(--bb-ink); }
-.bb-label--accent { color: var(--bb-accent); font-weight: 600; }
 .bb-label--ink { color: var(--bb-ink); font-weight: 600; }
 .bb-hero__window { margin-left: auto; font-size: 14px; color: var(--bb-ink); font-variant-numeric: tabular-nums; }
 .bb-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
@@ -122,8 +123,8 @@ html[data-theme="board"] body { background: var(--bb-page); }
 }
 .bb-pill:hover { background: var(--bb-line); }
 .bb-pill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.bb-pill .bb-dot { width: 9px; height: 9px; }
-.bb-pill--on, .bb-pill--on:hover { background: var(--bb-accent); color: var(--bb-on-accent); }
+.bb-pill .bb-dot { width: 9px; height: 9px; background: var(--bb-accent); }
+.board .bb-pill--on, .board .bb-pill--on:hover { background: var(--bb-ink); color: var(--bb-frame); }
 /* Away from On Air, a compact reminder of what's on, linking back. */
 .bb-mini { display: grid; gap: 4px; min-width: 0; max-width: 260px; margin-left: auto; padding-left: 24px; border-left: 2px solid var(--bb-ink); }
 .bb-mini .bb-label { display: inline-flex; align-items: center; gap: 8px; color: var(--bb-accent); font-weight: 600; }
@@ -191,11 +192,29 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-readouts > div + div { border-left: 1px solid var(--bb-line); }
 .bb-readouts dt { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-readouts dd { margin: 4px 0 0; font-family: var(--bb-mono); font-size: clamp(20px, 2vw, 28px); font-weight: 500; font-variant-numeric: tabular-nums; }
-.bb-readouts .is-key dd { color: var(--bb-accent); font-weight: 600; }
+.bb-readouts .is-key dd { font-weight: 700; }
 .bb-reason {
   display: grid; gap: 6px; padding: 14px 18px; border-left: 4px solid var(--bb-ink); border-radius: 0 10px 10px 0;
   background: var(--bb-chip); font-size: 16px; line-height: 1.45; color: var(--bb-ink-2);
 }
+
+/* During an ad break: the commercial on air, in one quiet line above the program coming back. */
+.bb-airing { font-size: 15px; color: var(--bb-muted); margin-bottom: -8px; }
+.bb-airing b { color: var(--bb-ink-2); font-weight: 600; }
+
+/* Health banner: only when something needs attention. Ink on a pale warning tint, never orange (orange is live). */
+.bb-alert {
+  display: flex; align-items: flex-start; gap: 16px; padding: 14px 18px; border-radius: 12px;
+  background: color-mix(in srgb, var(--bb-red) 10%, var(--bb-card)); border: 1px solid color-mix(in srgb, var(--bb-red) 45%, var(--bb-line));
+  color: var(--bb-ink);
+}
+.bb-alert__icon {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--bb-red); color: #fff; font-weight: 800;
+}
+.bb-alert ul { flex: 1; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.bb-alert li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 16px; font-weight: 500; min-height: 28px; }
+.bb-alert button { flex: none; }
 
 /* 2. Up next (large) and later (list). */
 .bb-next {
@@ -222,7 +241,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-later__title small { margin-left: 6px; font-family: var(--bb-mono); font-size: 12px; font-weight: 500; color: var(--bb-muted); }
 .bb-later__block { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-later__more { grid-template-columns: 1fr !important; }
-.bb-later__more a { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bb-accent); }
+.bb-later__more a { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bb-ink); text-decoration: underline; text-underline-offset: 4px; }
 
 /* 3. Today's blocks: a quiet strip, each block as wide as it is long. */
 .bb-day { display: grid; gap: 16px; padding-top: 32px; border-top: 1px solid var(--bb-line-strong); }
@@ -236,6 +255,13 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-seg__notes { font-size: 13px; color: var(--bb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-seg.is-past .bb-seg__name, .bb-seg.is-past .bb-seg__notes { color: var(--bb-muted); }
 .bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
+
+/* 4. Station status and transmitter log (the console's own panels, restyled by theme-board.css). */
+.bb-station {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start;
+  padding-top: 32px; border-top: 1px solid var(--bb-line-strong);
+}
+.bb-station .log-lines { max-height: 232px; }
 
 /* ---------- Narrower screens ---------- */
 /* The "on air" reminder only shows where the top bar has room for it on one line. */
@@ -253,7 +279,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-top { padding: 16px 24px; gap: 16px 20px; }
   .bb-main, .bb-body { padding: 24px; }
   .bb-main--onair { padding: 0; }
-  .bb-hero, .bb-next { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .bb-hero, .bb-next, .bb-station { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .bb-hero__still { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 640px) {

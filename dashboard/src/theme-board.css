@@ -3,8 +3,9 @@
 
    Most of the console is drawn from tokens, so the bulk of the work is re-pointing them at the board's
    paper-and-ink palette: --cream (the console's brightest text) becomes ink, panels become cards, insets
-   become a slightly darker paper. The accent is always the board orange: the phosphor choice is a dark-screen
-   setting, so it's pinned here (and Settings hides it under /board).
+   become a slightly darker paper. Orange is reserved for what's live (the on-air guide tile, the now line);
+   selection and primary actions are ink. The phosphor choice is a dark-screen setting, so it's pinned here
+   (and Settings hides it under /board).
 
    Light and dark: every color here comes from board.css's --bb-* tokens, which board.css redefines for dark
    mode, so this file needs no dark rules of its own.
@@ -30,9 +31,11 @@ html[data-theme="board"][data-phosphor] {
   --text: var(--bb-ink-2);
   --dim: var(--bb-muted);
   --faint: var(--bb-faint);
-  --phos: var(--bb-accent);
-  --phos-deep: var(--bb-accent-deep);
-  --on-phos: var(--bb-on-accent);
+  /* The console's "phosphor" marks selection and highlights; on the board that's ink. Orange is kept for
+     what's live, and the rules below that mean live use --bb-accent directly. */
+  --phos: var(--bb-ink);
+  --phos-deep: var(--bb-ink-2);
+  --on-phos: var(--bb-frame);
   --glow: transparent;
   --glow-soft: transparent;
   --orange: var(--bb-orange);
@@ -52,7 +55,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .panel-head h2 { font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.22em; color: var(--bb-ink); }
 :where(html[data-theme="board"]) .slashes { display: none; }
 :where(html[data-theme="board"]) .panel-head h2::before {
-  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--bb-accent);
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bb-ink);
 }
 :where(html[data-theme="board"]) .panel-aside { font-family: var(--bb-mono); color: var(--bb-muted); }
 :where(html[data-theme="board"]) .panel-body { padding: var(--s16) var(--s24) var(--s24); }
@@ -77,8 +80,8 @@ html[data-theme="board"][data-phosphor] {
 }
 :where(html[data-theme="board"]) button:hover { color: var(--bb-ink); background: var(--bb-line); border-color: transparent; }
 :where(html[data-theme="board"]) button:active { background: var(--bb-line-strong); }
-:where(html[data-theme="board"]) button.primary { background: var(--bb-accent); color: var(--bb-on-accent); border-color: var(--bb-accent); box-shadow: none; }
-:where(html[data-theme="board"]) button.primary:hover { color: var(--bb-on-accent); background: var(--bb-accent); filter: brightness(1.06); }
+:where(html[data-theme="board"]) button.primary { background: var(--bb-ink); color: var(--bb-frame); border-color: var(--bb-ink); box-shadow: none; }
+:where(html[data-theme="board"]) button.primary:hover { color: var(--bb-frame); background: var(--bb-ink); filter: none; opacity: 0.86; }
 :where(html[data-theme="board"]) button.attention { color: var(--orange); border-color: var(--orange); box-shadow: none; background: transparent; }
 :where(html[data-theme="board"]) button.ghost { background: transparent; color: var(--bb-muted); }
 :where(html[data-theme="board"]) button.ghost:hover { background: var(--bb-chip); color: var(--bb-ink); }
@@ -90,7 +93,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) :is(input, select, textarea) {
   background-color: var(--bb-well); color: var(--bb-ink); border-color: var(--bb-line-strong); border-radius: 10px; font-family: var(--bb-sans);
 }
-:where(html[data-theme="board"]) :is(input, select, textarea):focus { border-color: var(--bb-accent); }
+:where(html[data-theme="board"]) :is(input, select, textarea):focus { border-color: var(--bb-ink); }
 :where(html[data-theme="board"]) :is(input[type="datetime-local"], input[type="time"]) { color-scheme: light; font-family: var(--bb-mono); }
 
 /* Segmented controls and toggle chips: the active one is a solid pill. */
@@ -100,7 +103,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .segmented button:hover { background: var(--bb-line); }
 :where(html[data-theme="board"]) .segmented button.on { background: var(--bb-ink); color: var(--bb-frame); box-shadow: none; }
 :where(html[data-theme="board"]) .chip-toggle { background: var(--bb-chip); color: var(--bb-ink-2); border-color: transparent; }
-:where(html[data-theme="board"]) .chip-toggle.on { background: var(--bb-accent); color: var(--bb-on-accent); border-color: var(--bb-accent); }
+:where(html[data-theme="board"]) .chip-toggle.on { background: var(--bb-ink); color: var(--bb-frame); border-color: var(--bb-ink); }
 :where(html[data-theme="board"]) .chip { color: var(--bb-on-accent); border-radius: 999px; }
 :where(html[data-theme="board"]) .badge { border-radius: 999px; font-family: var(--bb-mono); }
 :where(html[data-theme="board"]) .badge.warn { border-color: currentColor; }
