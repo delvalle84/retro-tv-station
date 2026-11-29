@@ -38,7 +38,7 @@ html[data-theme="board"][data-phosphor] {
   --on-phos: var(--bb-frame);
   --glow: transparent;
   --glow-soft: transparent;
-  --orange: var(--bb-orange);
+  --orange: var(--bb-red);   /* the console's warning color: red on the board, since orange means live */
   --red: var(--bb-red);
   --teal: var(--bb-teal);
   --green: var(--bb-green);
@@ -54,9 +54,6 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .panel-head { min-height: 52px; padding: var(--s16) var(--s24); background: transparent; }
 :where(html[data-theme="board"]) .panel-head h2 { font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.22em; color: var(--bb-ink); }
 :where(html[data-theme="board"]) .slashes { display: none; }
-:where(html[data-theme="board"]) .panel-head h2::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bb-ink);
-}
 :where(html[data-theme="board"]) .panel-aside { font-family: var(--bb-mono); color: var(--bb-muted); }
 :where(html[data-theme="board"]) .panel-body { padding: var(--s16) var(--s24) var(--s24); }
 :where(html[data-theme="board"]) .label { font-family: var(--bb-mono); color: var(--bb-muted); }
@@ -85,27 +82,27 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) button.attention { color: var(--orange); border-color: var(--orange); box-shadow: none; background: transparent; }
 :where(html[data-theme="board"]) button.ghost { background: transparent; color: var(--bb-muted); }
 :where(html[data-theme="board"]) button.ghost:hover { background: var(--bb-chip); color: var(--bb-ink); }
-:where(html[data-theme="board"]) button.small { font-size: 13px; border-radius: 10px; }
+:where(html[data-theme="board"]) button.small { font-size: 13px; }
 :where(html[data-theme="board"]) button.link-button,
 :where(html[data-theme="board"]) button.link-button:hover { background: none; border: 0; }
 
 /* Fields: white wells with a hairline, orange focus. */
 :where(html[data-theme="board"]) :is(input, select, textarea) {
-  background-color: var(--bb-well); color: var(--bb-ink); border-color: var(--bb-line-strong); border-radius: 10px; font-family: var(--bb-sans);
+  background-color: var(--bb-well); color: var(--bb-ink); border-color: var(--bb-line-strong); border-radius: 12px; font-family: var(--bb-sans);
 }
 :where(html[data-theme="board"]) :is(input, select, textarea):focus { border-color: var(--bb-ink); }
 :where(html[data-theme="board"]) :is(input[type="datetime-local"], input[type="time"]) { color-scheme: light; font-family: var(--bb-mono); }
 
 /* Segmented controls and toggle chips: the active one is a solid pill. */
 :where(html[data-theme="board"]) .segmented { background: var(--bb-chip); border-color: transparent; border-radius: 12px; padding: 3px; gap: 2px; }
-:where(html[data-theme="board"]) .segmented button { border-radius: 9px; min-height: 36px; font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bb-ink-2); }
+:where(html[data-theme="board"]) .segmented button { border-radius: 10px; min-height: 36px; padding-inline: 16px; font-family: var(--bb-sans); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--bb-ink-2); }
 :where(html[data-theme="board"]) .segmented button + button { border-left: 0; }
 :where(html[data-theme="board"]) .segmented button:hover { background: var(--bb-line); }
 :where(html[data-theme="board"]) .segmented button.on { background: var(--bb-ink); color: var(--bb-frame); box-shadow: none; }
-:where(html[data-theme="board"]) .chip-toggle { background: var(--bb-chip); color: var(--bb-ink-2); border-color: transparent; }
+:where(html[data-theme="board"]) .chip-toggle { background: var(--bb-chip); color: var(--bb-ink-2); border-color: transparent; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 :where(html[data-theme="board"]) .chip-toggle.on { background: var(--bb-ink); color: var(--bb-frame); border-color: var(--bb-ink); }
-:where(html[data-theme="board"]) .chip { color: var(--bb-on-accent); border-radius: 999px; }
-:where(html[data-theme="board"]) .badge { border-radius: 999px; font-family: var(--bb-mono); }
+:where(html[data-theme="board"]) .chip { color: var(--on-phos); border-radius: 6px; }
+:where(html[data-theme="board"]) .badge { font-family: var(--bb-mono); }
 :where(html[data-theme="board"]) .badge.warn { border-color: currentColor; }
 :where(html[data-theme="board"]) .swatch-btn.on { border-color: var(--bb-ink); box-shadow: 0 0 0 2px var(--bb-card); }
 
@@ -129,7 +126,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .gridline.half { border-top-color: color-mix(in srgb, var(--bb-line) 60%, transparent); }
 :where(html[data-theme="board"]) .g-item {
   background: color-mix(in srgb, var(--block, var(--phos)) 12%, var(--bb-well)); border-color: var(--bb-line);
-  border-radius: 8px; color: var(--bb-ink-2);
+  border-radius: 6px; color: var(--bb-ink-2);
 }
 :where(html[data-theme="board"]) .g-item:hover { background: color-mix(in srgb, var(--block, var(--phos)) 20%, var(--bb-well)); color: var(--bb-ink); border-color: var(--bb-line-strong); }
 :where(html[data-theme="board"]) .g-item.on-air { background: color-mix(in srgb, var(--bb-accent) 16%, var(--bb-well)); border-color: var(--bb-accent); box-shadow: inset 4px 0 0 var(--block, var(--phos)); }
@@ -140,7 +137,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .now-line span { background: var(--bb-accent); color: var(--bb-on-accent); }
 
 /* Blocks week chart, Director and setup boxes. */
-:where(html[data-theme="board"]) .week-track { background-color: var(--bb-well); border-radius: 8px; }
+:where(html[data-theme="board"]) .week-track { background-color: var(--bb-well); border-radius: 6px; }
 :where(html[data-theme="board"]) .week-seg { border-radius: 6px; background: color-mix(in srgb, var(--block) 18%, var(--bb-well)); font-family: var(--bb-mono); }
 
 /* Drawer and toasts: light sheets over a soft scrim. */
@@ -156,3 +153,11 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .monitor-tag { box-shadow: none; }
 :where(html[data-theme="board"]) .cell dd.ok::before { box-shadow: none; }
 :where(html[data-theme="board"]) .reason { background: color-mix(in srgb, var(--teal) 6%, var(--bb-well)); }
+
+/* Consistency pass: shared shapes for the console's status pieces, so they match the board's own readouts. */
+:where(html[data-theme="board"]) .cells { border-radius: 12px; overflow: hidden; background: var(--bb-card); }
+:where(html[data-theme="board"]) .cell dt { font-family: var(--bb-mono); }
+:where(html[data-theme="board"]) .fault { border-radius: 12px; border-color: color-mix(in srgb, var(--bb-red) 45%, var(--bb-line)); border-left-color: var(--bb-red); background: color-mix(in srgb, var(--bb-red) 8%, var(--bb-card)); color: var(--bb-ink); }
+:where(html[data-theme="board"]) .auto-status { border-radius: 0 12px 12px 0; border-left-color: var(--bb-ink); }
+:where(html[data-theme="board"]) .badge { border-radius: 6px; }
+:where(html[data-theme="board"]) .controls + p { margin-top: var(--s16); }
