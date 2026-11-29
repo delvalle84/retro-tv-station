@@ -41,7 +41,7 @@ html[data-theme="board"][data-phosphor] {
   --green: var(--bb-green);
   --display: var(--bb-sans);
   --mono: var(--bb-mono);
-  --radius: 10px;
+  --radius: 12px;
 }
 
 :where(html[data-theme="board"]) body { background: var(--bb-page); color: var(--text); -webkit-font-smoothing: antialiased; }
@@ -49,14 +49,14 @@ html[data-theme="board"][data-phosphor] {
 /* Panels: cards on paper, no inset highlights or heavy shadows. */
 :where(html[data-theme="board"]) .panel { box-shadow: none; border-color: var(--bb-line); }
 :where(html[data-theme="board"]) .panel-head { min-height: 52px; padding: var(--s16) var(--s24); background: transparent; }
-:where(html[data-theme="board"]) .panel-head h2 { font-family: var(--bb-geo); font-size: 14px; font-weight: 600; letter-spacing: 0.3em; color: var(--bb-ink); }
+:where(html[data-theme="board"]) .panel-head h2 { font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.22em; color: var(--bb-ink); }
 :where(html[data-theme="board"]) .slashes { display: none; }
 :where(html[data-theme="board"]) .panel-head h2::before {
   content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--bb-accent);
 }
-:where(html[data-theme="board"]) .panel-aside { font-family: var(--bb-geo); letter-spacing: 0.2em; color: var(--bb-muted); }
+:where(html[data-theme="board"]) .panel-aside { font-family: var(--bb-mono); color: var(--bb-muted); }
 :where(html[data-theme="board"]) .panel-body { padding: var(--s16) var(--s24) var(--s24); }
-:where(html[data-theme="board"]) .label { font-family: var(--bb-geo); font-weight: 500; letter-spacing: 0.22em; color: var(--bb-muted); }
+:where(html[data-theme="board"]) .label { font-family: var(--bb-mono); color: var(--bb-muted); }
 
 /* Display type: heavy grotesk, no condensing or skew; titles in mixed case like the board. */
 :where(html[data-theme="board"]) :is(.title, .feature-title, .empty-title, .drawer-head h2, .card-title, .setup-lead) {
@@ -73,7 +73,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) button {
   font-family: var(--bb-sans); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none;
   color: var(--bb-ink); background: var(--bb-chip); border: 1px solid transparent; border-bottom-color: transparent;
-  border-radius: 999px; box-shadow: none; transition: background .2s var(--bb-ease), border-color .2s var(--bb-ease);
+  border-radius: 12px; box-shadow: none; transition: background .2s var(--bb-ease), border-color .2s var(--bb-ease);
 }
 :where(html[data-theme="board"]) button:hover { color: var(--bb-ink); background: var(--bb-line); border-color: transparent; }
 :where(html[data-theme="board"]) button:active { background: var(--bb-line-strong); }
@@ -82,7 +82,7 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) button.attention { color: var(--orange); border-color: var(--orange); box-shadow: none; background: transparent; }
 :where(html[data-theme="board"]) button.ghost { background: transparent; color: var(--bb-muted); }
 :where(html[data-theme="board"]) button.ghost:hover { background: var(--bb-chip); color: var(--bb-ink); }
-:where(html[data-theme="board"]) button.small { font-size: 13px; }
+:where(html[data-theme="board"]) button.small { font-size: 13px; border-radius: 10px; }
 :where(html[data-theme="board"]) button.link-button,
 :where(html[data-theme="board"]) button.link-button:hover { background: none; border: 0; }
 
@@ -94,8 +94,8 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) :is(input[type="datetime-local"], input[type="time"]) { color-scheme: light; font-family: var(--bb-mono); }
 
 /* Segmented controls and toggle chips: the active one is a solid pill. */
-:where(html[data-theme="board"]) .segmented { background: var(--bb-chip); border-color: transparent; border-radius: 999px; padding: 3px; gap: 2px; }
-:where(html[data-theme="board"]) .segmented button { border-radius: 999px; min-height: 36px; padding-inline: 18px; font-family: var(--bb-geo); font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bb-ink-2); }
+:where(html[data-theme="board"]) .segmented { background: var(--bb-chip); border-color: transparent; border-radius: 12px; padding: 3px; gap: 2px; }
+:where(html[data-theme="board"]) .segmented button { border-radius: 9px; min-height: 36px; font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bb-ink-2); }
 :where(html[data-theme="board"]) .segmented button + button { border-left: 0; }
 :where(html[data-theme="board"]) .segmented button:hover { background: var(--bb-line); }
 :where(html[data-theme="board"]) .segmented button.on { background: var(--bb-ink); color: var(--bb-frame); box-shadow: none; }
