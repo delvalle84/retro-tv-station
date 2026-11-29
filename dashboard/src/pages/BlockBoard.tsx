@@ -3,7 +3,7 @@
 // compact strip underneath, and the station's health and log come last (with a banner up top if something
 // needs attention). During an ad break the hero shows the program coming back, not the commercial. BoardShell frames every section under /board with a light top bar;
 // the other sections are the regular console pages, restyled light by theme-board.css.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
 import { StationStatus, subline, synopsis, TransmitterLog } from "./OnAir";
@@ -192,8 +192,7 @@ export function BlockBoard() {
         {today.length > 0 && (
           <section className="bb-day" aria-labelledby="bb-day-title">
             <h2 className="bb-label bb-label--lg" id="bb-day-title">Today on {name}</h2>
-            {/* Up to five blocks in one row; more fill two even rows. */}
-            <ol className="bb-strip" style={{ "--cols": today.length <= 5 ? today.length : Math.ceil(today.length / 2) } as CSSProperties}>
+            <ol className="bb-strip">
               {today.map((b) => {
                 // A block that ends at or before its start runs past midnight (23:00–03:00 ends at 27:00).
                 const end = b.end_min > b.start_min ? b.end_min : b.end_min + 1440;
@@ -204,14 +203,10 @@ export function BlockBoard() {
                 const past = nowMin >= end;
                 const fill = live ? ((nowMin - b.start_min) / (end - b.start_min)) * 100 : past ? 100 : 0;
                 return (
-                  <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`}>
+                  <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`} title={b.notes || undefined}>
                     <span className="bb-seg__bar" aria-hidden="true"><span style={{ width: `${fill}%` }} /></span>
-                    <span className="bb-seg__time">
-                      {minToTime(b.start_min)}–{minToTime(b.end_min)}
-                      {live && <span className="bb-seg__now">On now</span>}
-                    </span>
-                    <span className="bb-seg__name">{b.name}</span>
-                    {b.notes && <span className="bb-seg__notes">{b.notes}</span>}
+                    <span className="bb-seg__time">{minToTime(b.start_min)}–{minToTime(b.end_min)}</span>
+                    <span className="bb-seg__name">{b.name}{live && <span className="bb-sr"> (on now)</span>}</span>
                   </li>
                 );
               })}
