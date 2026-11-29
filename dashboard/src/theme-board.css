@@ -131,7 +131,14 @@ html[data-theme="board"][data-phosphor] {
 :where(html[data-theme="board"]) .g-item:hover { background: color-mix(in srgb, var(--block, var(--phos)) 20%, var(--bb-well)); color: var(--bb-ink); border-color: var(--bb-line-strong); }
 :where(html[data-theme="board"]) .g-item.on-air { background: color-mix(in srgb, var(--bb-accent) 16%, var(--bb-well)); border-color: var(--bb-accent); box-shadow: inset 4px 0 0 var(--block, var(--phos)); }
 :where(html[data-theme="board"]) .g-item.locked { background-image: linear-gradient(135deg, color-mix(in srgb, var(--orange) 12%, transparent), transparent 40%); }
-:where(html[data-theme="board"]) .g-title { font-family: var(--bb-sans); font-weight: 700; color: var(--bb-ink); }
+:where(html[data-theme="board"]) .g-title { font-family: var(--bb-sans); font-weight: 600; line-height: 1.2; color: var(--bb-ink); }
+/* Guide tiles: a little air between time, title and episode line, sized so a 27-minute tile (54px) fits all three. */
+:where(html[data-theme="board"]) .g-item { gap: 2px; padding: 5px 10px 5px 16px; }
+/* Never squash the title: in a short tile the episode line is what gets cut off. */
+:where(html[data-theme="board"]) .g-item > * { flex-shrink: 0; }
+:where(html[data-theme="board"]) .g-time { line-height: 1.25; }
+:where(html[data-theme="board"]) .g-sub { line-height: 1.25; }
+:where(html[data-theme="board"]) .g-item.tiny { gap: 6px; padding-block: 0; }
 :where(html[data-theme="board"]) .g-break { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bb-muted) 25%, transparent) 0 3px, transparent 3px 7px); }
 :where(html[data-theme="board"]) .now-line { border-top-color: var(--bb-accent); box-shadow: none; }
 :where(html[data-theme="board"]) .now-line span { background: var(--bb-accent); color: var(--bb-on-accent); }
