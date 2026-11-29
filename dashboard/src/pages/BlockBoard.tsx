@@ -102,7 +102,12 @@ export function BlockBoard() {
         {/* 1. What's on now (or, during a break, the program coming back) */}
         <section className={`bb-hero ${inBreak ? "is-break" : ""}`} aria-labelledby="bb-now-title">
           <div className="bb-hero__media">
-            <Still mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} className="bb-hero__still" />
+            {/* The still as if on the set itself: scanlines, grain, a rolling hum bar, vignette and glass. */}
+            <div className="bb-crt">
+              <Still mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} className="bb-hero__still" />
+              <span className="bb-crt__grain" aria-hidden="true" />
+              <span className="bb-crt__fx" aria-hidden="true" />
+            </div>
             {tech.length > 0 && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
           </div>
           <div className="bb-hero__copy">
