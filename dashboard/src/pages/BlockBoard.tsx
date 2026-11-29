@@ -108,8 +108,9 @@ export function BlockBoard() {
               <div className="bb-next__copy">
                 <div className="bb-eyebrow">
                   <span className="bb-label bb-label--accent">Up next</span>
-                  <span className="bb-label">{hm(next.start, tz)} · {until(next.start - now)}</span>
+                  <span className="bb-label">{until(next.start - now)}</span>
                 </div>
+                <time className="bb-next__time">{hm(next.start, tz)}</time>
                 <h2 className="bb-next__title">{showName(next)}</h2>
                 {subline(next) && <p className="bb-next__sub">{subline(next)}</p>}
                 {next.info && <p className="bb-next__info">{synopsis(next)}</p>}
@@ -143,7 +144,7 @@ export function BlockBoard() {
                 const fill = live ? ((nowMin - b.start_min) / (b.end_min - b.start_min)) * 100 : past ? 100 : 0;
                 return (
                   <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`}
-                      style={{ flexGrow: b.end_min - b.start_min }}>
+                      style={{ flexGrow: b.end_min - b.start_min, ["--block" as string]: b.color ?? undefined }}>
                     <span className="bb-seg__bar" aria-hidden="true"><span style={{ width: `${fill}%` }} /></span>
                     <span className="bb-seg__time">{minToTime(b.start_min)}–{minToTime(b.end_min)}</span>
                     <span className="bb-seg__name">{b.name}{live && <span className="bb-sr"> (on now)</span>}</span>

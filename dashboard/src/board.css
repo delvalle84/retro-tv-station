@@ -1,72 +1,77 @@
-/* Block Board (/board): a light, print-like On Air screen. Warm paper greys, ink-black type, one orange for
-   what's live, black-and-white stills like an old TV listings magazine. Heavy Inter Tight for names,
-   IBM Plex Mono for times and labels.
+/* Block Board (/board): an On Air screen in a mid-century modern style. Flat shapes and warm print colors
+   (cream paper, charcoal ink, burnt orange, mustard, teal), with typography doing most of the work: Jost,
+   a Futura-style geometric face, for names, labels and clock numerals; IBM Plex Mono for times and specs.
+   Black-and-white stills, like an old TV listings magazine.
    Hierarchy: the program on air is the hero (largest still, largest type, progress), up next is second,
-   today's blocks are a quiet strip at the bottom.
+   today's blocks are a strip of flat color at the bottom.
    main.tsx sets data-theme="board" on <html> under /board. This file styles the frame (BoardShell) and the
    On Air board; theme-board.css restyles the console's other pages to match. */
 
 html[data-theme="board"] {
-  --bb-page: #e9e7e2;
-  --bb-frame: #f6f5f2;
-  --bb-card: #fbfaf8;
-  --bb-ink: #141414;
-  --bb-ink-2: #3a3a3a;
-  --bb-muted: #77746d;
-  --bb-line: #dcd9d2;
-  --bb-line-strong: #c9c5bd;
-  --bb-chip: #e7e5e0;
-  --bb-track: #d9d6cf;
-  --bb-past: #4a4a4c;
-  --bb-accent: #ff6a13;
-  --bb-on-accent: #141414;
-  --bb-still: #1d1d1f;
-  --bb-well: #ffffff;
-  --bb-inset: #f0eee9;
-  --bb-tile: #efede8;
-  --bb-tile-hover: #e6e3dd;
-  --bb-faint: #9a968e;
-  --bb-accent-deep: #d9550a;
-  --bb-orange: #c2410c;
-  --bb-red: #e5370f;
-  --bb-teal: #2f4fd6;
-  --bb-green: #1f8f4e;
-  --bb-scrim: rgba(20, 20, 20, 0.28);
-  --bb-toast-error: #ffb08a;
-  --bb-sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --bb-page: #e9e1d0;
+  --bb-frame: #f4eee2;
+  --bb-card: #faf6ee;
+  --bb-ink: #1f1c18;
+  --bb-ink-2: #48423a;
+  --bb-muted: #7f7667;
+  --bb-line: #ddd3c1;
+  --bb-line-strong: #c8bca6;
+  --bb-chip: #e8dfcd;
+  --bb-track: #ded4c1;
+  --bb-past: #5c554b;
+  --bb-accent: #d9572b;
+  --bb-on-accent: #fbf6ec;
+  --bb-sun: #e2a93b;
+  --bb-sea: #2f7d78;
+  --bb-still: #1f1d1a;
+  --bb-well: #fffcf6;
+  --bb-inset: #efe8da;
+  --bb-tile: #ece4d4;
+  --bb-tile-hover: #e3dac7;
+  --bb-faint: #a3998a;
+  --bb-accent-deep: #b8461f;
+  --bb-orange: #b8461f;
+  --bb-red: #c63a1d;
+  --bb-teal: #2f7d78;
+  --bb-green: #4f7a2e;
+  --bb-scrim: rgba(31, 28, 24, 0.3);
+  --bb-toast-error: #f6b08f;
+  --bb-sans: "Jost", "Futura", "Century Gothic", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
   --bb-mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace;
   --bb-ease: cubic-bezier(.2, .7, .2, 1);
   color-scheme: light;
 }
 /* Dark mode: the same board at night. boardMode.ts sets data-board-mode="dark" when the viewer picks Dark,
-   or picks Auto on a device set to dark. Paper turns to soft black, ink to warm off-white; orange stays. */
+   or picks Auto on a device set to dark. Paper turns to warm black, ink to cream; the accents brighten a step. */
 html[data-theme="board"][data-board-mode="dark"] {
-  --bb-page: #0b0b0c;
-  --bb-frame: #131315;
-  --bb-card: #19191b;
-  --bb-ink: #f2efe9;
-  --bb-ink-2: #c9c5bd;
-  --bb-muted: #8f8b82;
-  --bb-line: #2a2a2d;
-  --bb-line-strong: #3d3d42;
-  --bb-chip: #242427;
-  --bb-track: #2e2e31;
-  --bb-past: #77746d;
-  --bb-accent: #ff6a13;
-  --bb-on-accent: #141414;
-  --bb-still: #0e0e0f;
-  --bb-well: #101012;
-  --bb-inset: #161618;
-  --bb-tile: #1f1f22;
-  --bb-tile-hover: #28282c;
-  --bb-faint: #6b6862;
-  --bb-accent-deep: #ff8a3d;
-  --bb-orange: #ff8a3d;
-  --bb-red: #ff5a33;
-  --bb-teal: #7b8fff;
-  --bb-green: #4cd27e;
+  --bb-page: #12100d;
+  --bb-frame: #1a1814;
+  --bb-card: #211e19;
+  --bb-ink: #f2e9d8;
+  --bb-ink-2: #d3c8b3;
+  --bb-muted: #9b917f;
+  --bb-line: #332f28;
+  --bb-line-strong: #4a443a;
+  --bb-chip: #2a2620;
+  --bb-track: #343028;
+  --bb-past: #8a8170;
+  --bb-accent: #e8683a;
+  --bb-on-accent: #1a1814;
+  --bb-sun: #e9b44c;
+  --bb-sea: #4fa39c;
+  --bb-still: #0f0e0c;
+  --bb-well: #16140f;
+  --bb-inset: #1d1a16;
+  --bb-tile: #26221c;
+  --bb-tile-hover: #2f2a23;
+  --bb-faint: #6f675a;
+  --bb-accent-deep: #f08a5d;
+  --bb-orange: #f08a5d;
+  --bb-red: #f0623e;
+  --bb-teal: #4fa39c;
+  --bb-green: #8fb35a;
   --bb-scrim: rgba(0, 0, 0, 0.55);
-  --bb-toast-error: #c2410c;
+  --bb-toast-error: #b8461f;
   color-scheme: dark;
 }
 html[data-theme="board"] body { background: var(--bb-page); }
@@ -77,7 +82,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   margin-inline: max(16px, calc((100% - 1440px) / 2));
   background: var(--bb-frame);
   border: 1px solid var(--bb-line-strong);
-  border-radius: 16px;
+  border-radius: 6px;
   color: var(--bb-ink);
   font-family: var(--bb-sans);
   font-size: 15px;
@@ -91,14 +96,15 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .board :focus-visible { outline: 2px solid var(--bb-accent); outline-offset: 3px; }
 .bb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Labels: spaced geometric capitals, the signature of mid-century signage and print. */
 .bb-label {
-  display: inline-block; font-family: var(--bb-mono); font-size: 12px; font-weight: 500;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted);
+  display: inline-block; font-family: var(--bb-sans); font-size: 12px; font-weight: 500;
+  letter-spacing: 0.24em; text-transform: uppercase; color: var(--bb-muted);
 }
-.bb-label--lg { font-size: 13px; font-weight: 600; letter-spacing: 0.22em; color: var(--bb-ink); }
+.bb-label--lg { font-size: 14px; font-weight: 600; letter-spacing: 0.3em; color: var(--bb-ink); }
 .bb-label--accent { color: var(--bb-accent); font-weight: 600; }
 .bb-label--ink { color: var(--bb-ink); font-weight: 600; }
-.bb-hero__window { margin-left: auto; font-size: 14px; color: var(--bb-ink); font-variant-numeric: tabular-nums; }
+.bb-hero__window { margin-left: auto; font-family: var(--bb-mono); font-size: 14px; letter-spacing: 0.08em; color: var(--bb-ink); font-variant-numeric: tabular-nums; }
 .bb-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 .bb-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 
@@ -107,17 +113,18 @@ html[data-theme="board"] body { background: var(--bb-page); }
   display: flex; align-items: center; gap: 32px;
   padding: 20px 40px; border-bottom: 1px solid var(--bb-line-strong);
 }
+/* The station badge: call letters and the channel number in a flat orange circle. */
 .bb-logo {
   display: inline-flex; align-items: center; gap: 10px;
-  font-size: 36px; font-weight: 800; font-style: italic; letter-spacing: -0.04em; line-height: 1;
+  font-size: 34px; font-weight: 700; letter-spacing: 0.02em; line-height: 1;
 }
 .bb-logo b {
-  font-style: normal; color: var(--bb-frame); background: var(--bb-ink);
-  padding: 2px 8px 4px; border-radius: 4px; letter-spacing: -0.03em;
+  display: grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%;
+  background: var(--bb-accent); color: var(--bb-on-accent); font-size: 0.82em; font-weight: 600; letter-spacing: -0.02em;
 }
 .bb-nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .bb-pill {
-  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 12px;
+  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 999px;
   background: var(--bb-chip); font-size: 15px; font-weight: 500; white-space: nowrap; transition: background .2s var(--bb-ease);
 }
 .bb-pill:hover { background: var(--bb-line); }
@@ -132,25 +139,25 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-time { display: grid; gap: 4px; text-align: right; }
 .bb-mode + .bb-time { padding-left: 24px; border-left: 2px solid var(--bb-ink); }
 /* Appearance switch: Auto / Light / Dark. */
-.bb-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--bb-chip); }
+.bb-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bb-chip); }
 .bb-mode button {
-  display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 9px;
+  display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
   background: transparent; color: var(--bb-muted); box-shadow: none; cursor: pointer;
 }
 .bb-mode button:hover { background: var(--bb-line); color: var(--bb-ink); }
-.bb-mode button[aria-pressed="true"] { background: var(--bb-frame); color: var(--bb-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.bb-mode button[aria-pressed="true"] { background: var(--bb-ink); color: var(--bb-frame); }
 .bb-mode svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.bb-time__clock { font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.bb-time__clock { font-size: 46px; font-weight: 300; letter-spacing: -0.01em; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* ---------- Body ---------- */
 .bb-main { padding: 32px 40px 40px; min-width: 0; }
 .bb-main--onair { padding: 0; }
 .bb-body { display: grid; gap: 32px; padding: 32px 40px 40px; }
-.bb-empty { padding: 24px; color: var(--bb-muted); border: 1px dashed var(--bb-line-strong); border-radius: 12px; }
+.bb-empty { padding: 24px; color: var(--bb-muted); border: 1px dashed var(--bb-line-strong); border-radius: 4px; }
 
 /* Stills: black and white. Without a picture, a test-card style placeholder. */
 .bb-still {
-  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px;
+  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px;
   filter: grayscale(1) contrast(1.08); background: var(--bb-still);
 }
 .bb-still--empty {
@@ -159,41 +166,50 @@ html[data-theme="board"] body { background: var(--bb-page); }
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
     radial-gradient(120% 90% at 35% 25%, #3a3a3d, var(--bb-still) 65%, #0e0e0f);
 }
-.bb-still__mark { font-size: clamp(28px, 4vw, 56px); font-weight: 800; font-style: italic; letter-spacing: -0.04em; color: #4a4a4e; }
-.bb-still__mark b { margin-left: 4px; padding: 0 6px; font-style: normal; color: #1d1d1f; background: #4a4a4e; border-radius: 3px; }
+.bb-still__mark { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(28px, 4vw, 56px); font-weight: 700; letter-spacing: 0.02em; color: #4a4741; }
+.bb-still__mark b { display: grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; font-size: 0.8em; color: #1f1d1a; background: #4a4741; }
 .bb-still__label { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
 
 /* 1. Hero: the program on air. */
 .bb-hero {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start;
 }
-.bb-hero__media { display: grid; gap: 12px; min-width: 0; }
+/* One flat mustard circle behind the picture: the board's single decorative shape. */
+.bb-hero__media { position: relative; isolation: isolate; display: grid; gap: 12px; min-width: 0; }
+.bb-hero__media::before {
+  content: ""; position: absolute; z-index: -1; top: -28px; left: -28px; width: 42%; aspect-ratio: 1;
+  border-radius: 50%; background: var(--bb-sun);
+}
+.bb-hero__media::after {
+  content: ""; position: absolute; z-index: -1; right: -18px; top: 46%; width: 36px; height: 120px;
+  border-radius: 0 999px 999px 0; background: var(--bb-sea);
+}
 .bb-tech { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-hero__copy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .bb-live {
-  display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 16px; border-radius: 999px;
   background: var(--bb-accent); color: var(--bb-on-accent);
-  font-family: var(--bb-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  font-family: var(--bb-sans); font-size: 13px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase;
 }
 .bb-live .bb-dot { animation: bb-pulse 2s ease-in-out infinite; }
 @keyframes bb-pulse { 50% { opacity: 0.25; } }
 .bb-hero__title {
-  font-size: clamp(44px, 5.6vw, 88px); font-weight: 800; letter-spacing: -0.04em; line-height: 0.95;
+  font-size: clamp(48px, 6.6vw, 108px); font-weight: 700; letter-spacing: -0.035em; line-height: 0.9;
   text-wrap: balance; overflow-wrap: anywhere;
 }
 .bb-hero__sub { font-family: var(--bb-mono); font-size: 16px; letter-spacing: 0.04em; color: var(--bb-ink-2); }
-.bb-hero__info { max-width: 52ch; font-size: 18px; line-height: 1.5; color: var(--bb-ink-2); }
+.bb-hero__info { max-width: 52ch; font-size: 19px; line-height: 1.55; color: var(--bb-ink-2); }
 .bb-progress { display: grid; gap: 10px; margin-top: 8px; }
-.bb-progress__bar { height: 12px; border-radius: 6px; background: var(--bb-track); overflow: hidden; }
-.bb-progress__bar span { display: block; height: 100%; background: var(--bb-accent); border-radius: 6px; transition: width 1s linear; }
-.bb-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 0; border: 1px solid var(--bb-line); border-radius: 12px; background: var(--bb-card); }
-.bb-readouts > div { padding: 12px 16px; min-width: 0; }
-.bb-readouts > div + div { border-left: 1px solid var(--bb-line); }
-.bb-readouts dt { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted); }
-.bb-readouts dd { margin: 4px 0 0; font-family: var(--bb-mono); font-size: clamp(20px, 2vw, 28px); font-weight: 500; font-variant-numeric: tabular-nums; }
-.bb-readouts .is-key dd { color: var(--bb-accent); font-weight: 600; }
+.bb-progress__bar { height: 10px; border-radius: 999px; background: var(--bb-track); overflow: hidden; }
+.bb-progress__bar span { display: block; height: 100%; background: var(--bb-accent); border-radius: 999px; transition: width 1s linear; }
+.bb-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 0; border-block: 2px solid var(--bb-ink); }
+.bb-readouts > div { padding: 12px 16px 14px 0; min-width: 0; }
+.bb-readouts > div + div { padding-left: 16px; border-left: 1px solid var(--bb-line-strong); }
+.bb-readouts dt { font-size: 11px; font-weight: 500; letter-spacing: 0.24em; text-transform: uppercase; color: var(--bb-muted); }
+.bb-readouts dd { margin: 4px 0 0; font-size: clamp(26px, 2.6vw, 38px); font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.bb-readouts .is-key dd { color: var(--bb-accent); font-weight: 500; }
 .bb-reason {
-  display: grid; gap: 6px; padding: 14px 18px; border-left: 4px solid var(--bb-ink); border-radius: 0 10px 10px 0;
+  display: grid; gap: 6px; padding: 14px 18px; border-left: 6px solid var(--bb-sea); border-radius: 0 4px 4px 0;
   background: var(--bb-chip); font-size: 16px; line-height: 1.45; color: var(--bb-ink-2);
 }
 
@@ -205,7 +221,8 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-next__main { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 24px; align-items: center; }
 .bb-next__still .bb-still__mark { font-size: 28px; }
 .bb-next__copy { display: grid; gap: 10px; min-width: 0; }
-.bb-next__title { font-size: clamp(28px, 2.8vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
+.bb-next__time { font-size: clamp(36px, 3.4vw, 52px); font-weight: 300; letter-spacing: -0.01em; line-height: 1; font-variant-numeric: tabular-nums; }
+.bb-next__title { font-size: clamp(28px, 2.8vw, 40px); font-weight: 700; letter-spacing: -0.025em; line-height: 1; overflow-wrap: anywhere; }
 .bb-next__sub { font-family: var(--bb-mono); font-size: 14px; color: var(--bb-ink-2); }
 .bb-next__info {
   font-size: 15px; line-height: 1.45; color: var(--bb-muted);
@@ -217,25 +234,27 @@ html[data-theme="board"] body { background: var(--bb-page); }
   padding: 12px 0; border-top: 1px solid var(--bb-line);
 }
 .bb-later li:first-child { border-top: 0; }
-.bb-later time { font-family: var(--bb-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bb-later time { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .bb-later__title { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-later__title small { margin-left: 6px; font-family: var(--bb-mono); font-size: 12px; font-weight: 500; color: var(--bb-muted); }
-.bb-later__block { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bb-muted); }
+.bb-later__block { font-size: 11px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-later__more { grid-template-columns: 1fr !important; }
-.bb-later__more a { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bb-accent); }
+.bb-later__more a { font-size: 12px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--bb-accent); }
 
-/* 3. Today's blocks: a quiet strip, each block as wide as it is long. */
+/* 3. Today's blocks: a strip of flat color, each block in its own color and as wide as it is long.
+   The part of the day already aired is solid; what's still to come is a tint. */
 .bb-day { display: grid; gap: 16px; padding-top: 32px; border-top: 1px solid var(--bb-line-strong); }
-.bb-strip { display: flex; gap: 6px; }
+.bb-strip { display: flex; gap: 8px; }
 .bb-seg { flex: 1 1 0; display: grid; gap: 4px; align-content: start; min-width: 0; }
-.bb-seg__bar { position: relative; height: 10px; border-radius: 5px; background: var(--bb-track); overflow: hidden; margin-bottom: 6px; }
-.bb-seg__bar span { position: absolute; inset: 0 auto 0 0; background: var(--bb-past); }
-.bb-seg.is-live .bb-seg__bar span { background: var(--bb-accent); }
+.bb-seg__bar { position: relative; height: 16px; border-radius: 999px; background: color-mix(in srgb, var(--block, var(--bb-muted)) 28%, var(--bb-frame)); overflow: hidden; margin-bottom: 8px; }
+.bb-seg__bar span { position: absolute; inset: 0 auto 0 0; background: var(--block, var(--bb-past)); }
+.bb-seg.is-live .bb-seg__bar { box-shadow: 0 0 0 2px var(--bb-frame), 0 0 0 4px var(--bb-ink); }
 .bb-seg__time { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--bb-muted); font-variant-numeric: tabular-nums; }
-.bb-seg__name { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-seg__name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-seg__notes { font-size: 13px; color: var(--bb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-seg.is-past .bb-seg__name, .bb-seg.is-past .bb-seg__notes { color: var(--bb-muted); }
-.bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
+.bb-seg.is-live .bb-seg__time { color: var(--bb-ink); font-weight: 600; }
+.bb-seg.is-past .bb-seg__bar { opacity: 0.55; }
 
 /* ---------- Narrower screens ---------- */
 /* The "on air" reminder only shows where the top bar has room for it on one line. */
