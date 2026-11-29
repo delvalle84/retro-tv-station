@@ -630,9 +630,13 @@ button.mg-card:hover { background: transparent; color: var(--cream); }
 
 .director-page { display: grid !important; grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); gap: var(--gutter); align-items: start; }
 .director-side { display: flex; flex-direction: column; gap: var(--gutter); }
+/* The console is as tall as the window and stays in view while the side column scrolls past, so the input
+   is always on screen and the side column never leaves a hole beside it. --director-chrome is everything
+   above and below the log (masthead, panel head, suggestions, input); the board theme sets its own. */
+.director-console { position: sticky; top: var(--s16); --director-chrome: 424px; }
 .director-console .panel-body { display: flex; flex-direction: column; gap: var(--s16); }
 .director-log {
-  min-height: 304px; max-height: calc(100vh - 424px); overflow-y: auto; padding: var(--s16); overscroll-behavior: contain;
+  min-height: 304px; height: calc(100vh - var(--director-chrome)); overflow-y: auto; padding: var(--s16); overscroll-behavior: contain;
   background: var(--inset); border: 1px solid var(--line); border-radius: 2px;
   display: flex; flex-direction: column; gap: var(--s16);
 }
@@ -682,7 +686,8 @@ button.mg-card:hover { background: transparent; color: var(--cream); }
   /* minmax(0, …): a plain 1fr track grows to fit its widest child (the one-line suggestion strip),
      which made the page thousands of pixels wide on phones. */
   .director-page { grid-template-columns: minmax(0, 1fr); }
-  .director-log { max-height: 60vh; }
+  .director-console { position: static; }
+  .director-log { height: auto; max-height: 60vh; }
 }
 
 /* ---------- Settings ---------- */

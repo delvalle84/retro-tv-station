@@ -87,7 +87,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   font-size: 15px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
-  overflow: hidden;
+  overflow: clip;   /* not hidden: hidden would stop sticky panels (the director console) from sticking */
 }
 .board a { color: inherit; text-decoration: none; }
 /* Reset margins only on the board's own parts; the console pages inside keep their own spacing. */
