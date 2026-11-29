@@ -57,6 +57,11 @@ class Player(ABC):
         """Set picture properties (saturation, sharpen, contrast...) live. Optional."""
         self.picture = dict(properties)
 
+    def snapshot(self, path: str) -> bool:
+        """Save the video frame on screen as an image at `path` (format from its extension).
+        Optional: False when the player can't, and the dashboard shows the poster still instead."""
+        return False
+
 
 class SimulatedPlayer(Player):
     """Pretends to play by following the clock. Lets you test scheduling and the dashboard with no video."""

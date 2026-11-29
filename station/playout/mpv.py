@@ -227,6 +227,11 @@ class MpvPlayer(Player):
             if reply.get("error") not in (None, "success"):
                 log.warning("mpv rejected %s=%s: %s", prop, value, reply.get("error"))
 
+    def snapshot(self, path: str) -> bool:
+        # "video": the decoded frame alone, without subtitles or on-screen text, at the video's size.
+        reply = self.command("screenshot-to-file", path, "video")
+        return reply.get("error") == "success"
+
     def play(self, path: str, start_s: float) -> None:
         self._last_file_error = None
         self.set("start", f"{max(0.0, start_s):.3f}")

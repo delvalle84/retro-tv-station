@@ -49,6 +49,37 @@ function Still({ mediaId, label, className = "" }: { mediaId: number | null; lab
   return <img className={`bb-still ${className}`} src={api.thumbUrl(mediaId)} alt="" loading="lazy" onError={() => setFailed(true)} />;
 }
 
+const LIVE_FRAME_MS = 20_000;
+
+/** The on-air picture: a live frame from the player, refreshed every LIVE_FRAME_MS while a program
+ *  plays. Each frame loads before it replaces the last, so nothing flickers. The poster still shows
+ *  until the first frame arrives, during breaks (entryId null), and when the player can't provide one. */
+function LiveStill({ entryId, mediaId, label }: { entryId: number | null; mediaId: number | null; label: string }) {
+  const [frame, setFrame] = useState<{ entry: number; url: string } | null>(null);
+  useEffect(() => {
+    if (entryId == null) return;
+    let stopped = false;
+    let failures = 0;
+    let timer = 0;
+    const grab = () => {
+      if (!document.hidden) {   // no grabs for a tab nobody is looking at
+        const url = `/api/onair/frame?e=${entryId}&t=${Date.now()}`;
+        const img = new Image();
+        img.onload = () => { if (!stopped) { failures = 0; setFrame({ entry: entryId, url }); } };
+        img.onerror = () => { failures += 1; };
+        img.src = url;
+      }
+      timer = window.setTimeout(grab, failures >= 3 ? LIVE_FRAME_MS * 3 : LIVE_FRAME_MS);   // back off if it keeps failing
+    };
+    grab();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [entryId]);
+  if (entryId != null && frame?.entry === entryId) {
+    return <img className="bb-still bb-hero__still bb-still--live" src={frame.url} alt="" />;
+  }
+  return <Still mediaId={mediaId} label={label} className="bb-hero__still" />;
+}
+
 export function BlockBoard() {
   const { status, tz } = useStation();
   const air = useAir();
@@ -104,7 +135,8 @@ export function BlockBoard() {
           <div className="bb-hero__media">
             {/* The still as if on the set itself: scanlines, grain, a rolling hum bar, vignette and glass. */}
             <div className="bb-crt">
-              <Still mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} className="bb-hero__still" />
+              <LiveStill entryId={air === "live" && !inBreak && on ? on.id : null}
+                         mediaId={featured?.media_id ?? null} label={featured?.block ?? ""} />
               <span className="bb-crt__grain" aria-hidden="true" />
               <span className="bb-crt__fx" aria-hidden="true" />
             </div>

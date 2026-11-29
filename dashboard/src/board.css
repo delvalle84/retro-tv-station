@@ -177,6 +177,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-crt { position: relative; border-radius: 12px; overflow: hidden; isolation: isolate; background: #000; }
 .bb-crt .bb-still { border-radius: 0; }
 .bb-crt img.bb-still { filter: grayscale(1) contrast(1.15) brightness(1.12) blur(0.25px); }
+.bb-crt .bb-still--live { object-fit: contain; }   /* live frames keep their shape: widescreen gets bars, like on a 4:3 set */
 .bb-crt__grain, .bb-crt__fx, .bb-crt__fx::before, .bb-crt__fx::after { position: absolute; pointer-events: none; }
 .bb-crt__grain {
   inset: -60px; opacity: 0.14; mix-blend-mode: overlay;

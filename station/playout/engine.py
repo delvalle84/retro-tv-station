@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import threading
 import time
 from collections import deque
+from pathlib import Path
 
 from station import db
 from station.config import Config
@@ -29,7 +31,15 @@ DRIFT_CHECK_EVERY_S = 5.0
 SETTLE_GRACE_S = 3.0      # let a freshly loaded file start before judging it
 EARLY_END_ALLOWANCE_S = 3.0
 HORIZON_CHECK_EVERY_S = 60.0
+FRAME_REFRESH_S = 15.0    # the dashboard's live frame is grabbed from the player at most this often
 _UNSET = object()
+
+
+def _frame_dir() -> Path:
+    """Live frames are rewritten every few seconds while someone watches the dashboard: keep them in
+    memory (/dev/shm on the Pi) rather than wearing the SD card."""
+    shm = Path("/dev/shm")
+    return shm if shm.is_dir() and os.access(shm, os.W_OK) else Path(tempfile.gettempdir())
 
 
 def _entry_key(entry: TimelineEntry | None) -> object:
@@ -59,6 +69,10 @@ class PlayoutEngine:
         self._last_drift_check = 0.0
         self._last_horizon_check = 0.0
         self._backoff = 1.0
+
+        self._frame_lock = threading.Lock()
+        self._frame: tuple[float, int] | None = None    # (monotonic time grabbed, entry id)
+        self.frame_path = _frame_dir() / "uhf13-live-frame.jpg"
 
         self.mode = "starting"  # starting | on_air | slate | recovering | offline
         self.started_at = time.time()
@@ -125,6 +139,30 @@ class PlayoutEngine:
             raise
         except Exception as e:  # a picture setting must never take the station off the air
             log.warning("Couldn't apply picture settings: %s", e)
+
+    def live_frame(self) -> tuple[Path, int] | None:
+        """A recent frame of the program on air, for the dashboard: (image path, entry id), or None
+        when nothing is playing or the player can't take one. However many browsers ask, the player
+        is asked at most every FRAME_REFRESH_S, and at once when the program changes."""
+        with self._state_lock:
+            entry = self._current if self.mode == "on_air" else None
+        if entry is None:
+            return None
+        with self._frame_lock:
+            have = self._frame is not None and self._frame[1] == entry.id and self.frame_path.exists()
+            if have and time.monotonic() - self._frame[0] < FRAME_REFRESH_S:
+                return self.frame_path, entry.id
+            tmp = self.frame_path.with_name(self.frame_path.stem + ".tmp.jpg")
+            try:
+                ok = self.player.snapshot(str(tmp)) and tmp.exists()
+            except Exception as e:  # incl. a dead player: the playout loop notices and restarts it
+                log.debug("Live frame not taken: %s", e)
+                ok = False
+            if ok:
+                os.replace(tmp, self.frame_path)
+                self._frame = (time.monotonic(), entry.id)
+                return self.frame_path, entry.id
+            return (self.frame_path, entry.id) if have else None
 
     def snapshot(self) -> dict:
         with self._state_lock:

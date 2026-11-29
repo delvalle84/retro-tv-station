@@ -97,6 +97,16 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         return {"summary": report.summary(), "scheduled": added, "errors": report.errors[:20],
                 "writing_notes_for": notes}
 
+    @app.get("/api/onair/frame")
+    def onair_frame():
+        """The picture on air a few seconds ago, for the dashboard; 404 when there's no live picture."""
+        frame = engine.live_frame() if engine else None
+        if frame is None:
+            raise HTTPException(status_code=404, detail="No live picture right now")
+        path, entry_id = frame
+        return FileResponse(path, media_type="image/jpeg",
+                            headers={"Cache-Control": "no-store", "X-Entry-Id": str(entry_id)})
+
     @app.post("/api/playout/restart")
     def restart_player():
         if engine is None:
