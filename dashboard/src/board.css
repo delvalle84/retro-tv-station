@@ -274,7 +274,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   background: var(--bb-card); border: 1px solid var(--bb-line); border-radius: 16px;
 }
 /* Same heading bar as the panels below (Station status, Transmitter log): full width, a rule under it. */
-.bb-next__head {
+.bb-next > .bb-next__head {   /* beats the board-wide h2 { margin: 0 } so the bar reaches the card edges */
   grid-column: 1 / -1; display: flex; align-items: center; min-height: 52px;
   margin: 0 -24px; padding: 16px 24px; border-bottom: 1px solid var(--bb-line);
 }
@@ -363,7 +363,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-readouts > div { padding: 10px 12px; }
   .bb-readouts dt { font-size: 10px; letter-spacing: 0.1em; }
   .bb-next { margin-top: 0; padding: 0 20px 20px; gap: 20px; }
-  .bb-next__head { margin: 0 -20px; padding: 14px 20px; min-height: 48px; }
+  .bb-next > .bb-next__head { margin: 0 -20px; padding: 14px 20px; min-height: 48px; }
   .bb-next__main { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; }
   .bb-next__still .bb-still__mark { font-size: 18px; }
   .bb-later li { grid-template-columns: 56px minmax(0, 1fr); }
