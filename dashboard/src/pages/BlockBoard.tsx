@@ -151,7 +151,6 @@ export function BlockBoard() {
                   : inBreak ? "In a break" : on ? "On air now" : "Stand by"}
               </span>
               {inBreak && <span className="bb-label bb-label--ink">Back at {hm(next!.start, tz)}</span>}
-              {!inBreak && on && <span className="bb-label bb-label--ink">{KIND_LABEL[on.kind]}</span>}
               {featured?.block && <span className="bb-label">{featured.block}</span>}
               {!inBreak && on && <span className="bb-label bb-hero__window">{hm(on.start, tz)} → {hm(on.end, tz)}</span>}
             </div>
