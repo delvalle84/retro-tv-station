@@ -146,11 +146,13 @@ export function BlockBoard() {
                 </dl>
               </div>
             )}
-            {featured?.reason && (
-              <p className="bb-reason"><span className="bb-label">Why this is on</span>{featured.reason}</p>
-            )}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>
+          {featured?.reason && (
+            <div className="bb-hero__aside">
+              <p className="bb-reason"><span className="bb-label">Why this is on</span>{featured.reason}</p>
+            </div>
+          )}
         </section>
 
         {/* 2. What's next, then the rest of the evening */}
@@ -191,12 +193,14 @@ export function BlockBoard() {
             <h2 className="bb-label bb-label--lg" id="bb-day-title">Today on {name}</h2>
             <ol className="bb-strip">
               {today.map((b) => {
-                const live = nowMin >= b.start_min && nowMin < b.end_min;
-                const past = nowMin >= b.end_min;
-                const fill = live ? ((nowMin - b.start_min) / (b.end_min - b.start_min)) * 100 : past ? 100 : 0;
+                // A block that ends at or before its start runs past midnight (23:00–03:00 ends at 27:00).
+                const end = b.end_min > b.start_min ? b.end_min : b.end_min + 1440;
+                const live = nowMin >= b.start_min && nowMin < end;
+                const past = nowMin >= end;
+                const fill = live ? ((nowMin - b.start_min) / (end - b.start_min)) * 100 : past ? 100 : 0;
                 return (
                   <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`}
-                      style={{ flexGrow: b.end_min - b.start_min }}>
+                      style={{ flexGrow: end - b.start_min }}>
                     <span className="bb-seg__bar" aria-hidden="true"><span style={{ width: `${fill}%` }} /></span>
                     <span className="bb-seg__time">{minToTime(b.start_min)}–{minToTime(b.end_min)}</span>
                     <span className="bb-seg__name">{b.name}{live && <span className="bb-sr"> (on now)</span>}</span>

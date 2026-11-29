@@ -163,12 +163,16 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-still__label { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
 
 /* 1. Hero: the program on air. */
+/* The still sits beside the title, with "why this is on" under it so neither column leaves a hole.
+   On narrow screens the order is still, title and readouts, then why. */
 .bb-hero {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start;
+  display: grid; grid-template-columns: minmax(0, 0.65fr) minmax(0, 1fr); gap: 24px 40px; align-items: start;
+  grid-template-areas: "media copy" "aside copy"; grid-template-rows: auto 1fr;
 }
-.bb-hero__media { display: grid; gap: 12px; min-width: 0; }
+.bb-hero__media { grid-area: media; display: grid; gap: 12px; min-width: 0; }
+.bb-hero__aside { grid-area: aside; align-self: end; display: grid; gap: 16px; min-width: 0; }   /* bottom edge lines up with the readouts */
 .bb-tech { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bb-muted); }
-.bb-hero__copy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.bb-hero__copy { grid-area: copy; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .bb-live {
   display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-radius: 999px;
   background: var(--bb-accent); color: var(--bb-on-accent);
@@ -253,7 +257,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 /* 3. Today's blocks: a quiet strip, each block as wide as it is long. */
 .bb-day { display: grid; gap: 16px; padding-top: 32px; border-top: 1px solid var(--bb-line-strong); }
 .bb-strip { display: flex; gap: 6px; }
-.bb-seg { flex: 1 1 0; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.bb-seg { flex: 1 1 0; display: grid; gap: 4px; align-content: start; min-width: 64px; }   /* short blocks keep a readable label */
 .bb-seg__bar { position: relative; height: 10px; border-radius: 5px; background: var(--bb-track); overflow: hidden; margin-bottom: 6px; }
 .bb-seg__bar span { position: absolute; inset: 0 auto 0 0; background: var(--bb-past); }
 .bb-seg.is-live .bb-seg__bar span { background: var(--bb-accent); }
@@ -280,6 +284,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-main, .bb-body { padding: 24px; }
   .bb-main--onair { padding: 0; }
   .bb-hero, .bb-next, .bb-station { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .bb-hero { grid-template-areas: "media" "copy" "aside"; grid-template-rows: auto; }
   .bb-hero__still { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 640px) {
