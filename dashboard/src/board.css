@@ -308,6 +308,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-seg { display: grid; gap: 4px; align-content: start; min-width: 0; }
 .bb-seg__bar { position: relative; height: 6px; border-radius: 3px; background: var(--bb-track); overflow: hidden; margin-bottom: 6px; }
 .bb-seg__bar span { position: absolute; inset: 0 auto 0 0; background: var(--bb-past); }
+.bb-seg.is-past .bb-seg__bar span { background: color-mix(in srgb, var(--bb-past) 35%, var(--bb-track)); }   /* the filled bar fades too */
 .bb-seg.is-live .bb-seg__bar span { background: var(--bb-accent); }
 .bb-seg__time { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.04em; color: var(--bb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bb-seg__name {
