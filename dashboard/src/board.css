@@ -314,6 +314,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--bb-ink-2);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 }
+.bb-seg.is-past { opacity: 0.4; }   /* finished: faded back so what is on and what is next stand out */
 .bb-seg.is-past .bb-seg__name { color: var(--bb-muted); }
 .bb-seg.is-live .bb-seg__name { color: var(--bb-ink); }
 .bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
