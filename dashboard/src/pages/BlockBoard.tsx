@@ -1,88 +1,67 @@
-// Block Board, served at /board: today's programming blocks as cards, the live program featured beside them
-// with its rundown, and a timeline of where the day is. A light, print-like layout (see board.css).
-// It replaces the On Air screen only; the other tabs open the regular console.
+// Block Board, served at /board: a light, print-like On Air screen (see board.css).
+// Reading order is the point: what's on now is the hero, what's next comes second, and today's blocks are a
+// compact strip underneath for context. It replaces the On Air screen only; the other tabs open the console.
 import { useEffect, useMemo, useState } from "react";
 import { api, type Block, type Entry } from "../api";
-import { hm, hmsClock, minToTime, pad, stationDate, stationMidnight } from "../format";
+import { episodeLabel, hm, hmsClock, minToTime, pad, stationDate, stationMidnight } from "../format";
 import { useStation, useTick } from "../station";
 import "../board.css";
 
 /** Today's weekday in the blocks' numbering (Mon = 0). */
 const weekday = (ts: number, tz: number) => (stationDate(ts, tz).getUTCDay() + 6) % 7;
 
-function Still({ mediaId, label }: { mediaId: number | null; label: string }) {
+/** "in 12 min", "in 1 h 05 min", or "now". */
+function until(sec: number): string {
+  const m = Math.max(0, Math.round(sec / 60));
+  if (m === 0) return "now";
+  return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h ${pad(m % 60)} min`;
+}
+
+const showName = (e: Entry) => e.series_title ?? e.title;
+/** The line under a show's name: the episode title and number, or the year for a film. */
+function subLine(e: Entry): string {
+  const ep = episodeLabel(e);
+  const epTitle = e.series_title && e.title !== e.series_title ? e.title.replace(`${e.series_title}: `, "") : "";
+  return [epTitle, ep, !ep && e.year ? String(e.year) : ""].filter(Boolean).join(" · ");
+}
+
+function Still({ mediaId, label, className = "" }: { mediaId: number | null; label: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [mediaId]);
   if (mediaId == null || failed) {
     return (
-      <div className="bb-still bb-still--empty" aria-hidden="true">
+      <div className={`bb-still bb-still--empty ${className}`} aria-hidden="true">
         <span className="bb-still__mark">UHF<b>13</b></span>
-        <span className="bb-still__label">{label}</span>
+        {label && <span className="bb-still__label">{label}</span>}
       </div>
     );
   }
-  return <img className="bb-still" src={api.thumbUrl(mediaId)} alt="" loading="lazy" onError={() => setFailed(true)} />;
-}
-
-/** The rundown: each entry from now on, with back-to-back commercials folded into one "Ads" row. */
-function rundown(entries: Entry[], from: number, nextProgramId: number | null, max = 5) {
-  const rows: { key: string; start: number; title: string; now: boolean }[] = [];
-  for (const e of entries) {
-    if (e.end <= from) continue;
-    const prev = rows[rows.length - 1];
-    if (e.kind === "commercial" && prev?.title === "Ads") continue;
-    const title = e.kind === "commercial" ? "Ads"
-      : e.kind === "bumper" ? "Station ID (UHF 13)"
-      : e.kind === "slate" ? "Stand by"
-      : `${e.series_title ?? e.title}${e.id === nextProgramId ? " (Next)" : ""}`;
-    rows.push({ key: `e${e.id}`, start: e.start, title, now: e.start <= from });
-    if (rows.length >= max) break;
-  }
-  return rows;
+  return <img className={`bb-still ${className}`} src={api.thumbUrl(mediaId)} alt="" loading="lazy" onError={() => setFailed(true)} />;
 }
 
 export function BlockBoard() {
   const { status, linkOk, tz } = useStation();
   const now = useTick(1000);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
   const name = status?.station.name ?? "UHF 13";
   const channel = status?.station.channel ?? 13;
   const on = status?.on_air ?? null;
+  const next = status?.next_program ?? null;
+  const later = (status?.later ?? []).slice(0, 3);
   const midnight = stationMidnight(now, tz);
 
-  useEffect(() => { document.title = `${name} · Block Board`; }, [name]);
+  useEffect(() => { document.title = on ? `${showName(on)} · ${name}` : `${name} · On Air`; }, [on?.id, name]);
   useEffect(() => { api.blocks().then(setBlocks).catch(() => setBlocks([])); }, []);
-  // Today's schedule (plus the small hours after midnight), refreshed whenever the program on air changes.
-  useEffect(() => {
-    if (!status) return;
-    api.guide(midnight, 30).then((g) => setEntries(g.entries)).catch(() => {});
-  }, [status?.on_air?.id, midnight, !!status]);
 
   const today = useMemo(() => {
     const day = weekday(now, tz);
-    return (blocks ?? [])
-      .filter((b) => b.enabled && b.days.includes(day))
-      .sort((a, b) => a.start_min - b.start_min);
+    return (blocks ?? []).filter((b) => b.enabled && b.days.includes(day)).sort((a, b) => a.start_min - b.start_min);
   }, [blocks, Math.floor((now + tz) / 86400), tz]);
 
   const nowMin = (now - midnight) / 60;
-  const current = today.find((b) => nowMin >= b.start_min && nowMin < b.end_min) ?? null;
-  const rows = rundown(entries, now, status?.next_program?.id ?? null);
+  const elapsed = on ? Math.min(on.duration, Math.max(0, now - on.start)) : 0;
+  const pct = on && on.duration > 0 ? (elapsed / on.duration) * 100 : 0;
 
-  // The first program aired in a block today gives the block card its picture.
-  const stillFor = (b: Block) => {
-    const e = entries.find((x) => x.block === b.name && x.kind === "program" && x.media_id != null);
-    return e?.media_id ?? null;
-  };
-  const countFor = (b: Block) => new Set(entries.filter((x) => x.block === b.name && x.kind === "program").map((x) => x.id)).size;
-
-  // Timeline: from the first block's start to the last one's end (the whole day if there are none).
-  const span = today.length
-    ? { start: today[0].start_min, end: Math.max(...today.map((b) => b.end_min)) }
-    : { start: 0, end: 1440 };
-  const ticks = [...new Set([span.start, ...today.flatMap((b) => [b.start_min, b.end_min])])].sort((a, b) => a - b);
-  const pos = (m: number) => Math.min(100, Math.max(0, ((m - span.start) / (span.end - span.start)) * 100));
 
   return (
     <div className="board">
@@ -90,7 +69,6 @@ export function BlockBoard() {
         <a className="bb-logo" href="#/onair" aria-label={name}>
           <span>{name.replace(/\s*\d+\s*$/, "") || "UHF"}</span><b>{pad(channel)}</b>
         </a>
-        <span className="bb-rule" aria-hidden="true" />
         <nav className="bb-nav" aria-label="Sections">
           <a className="bb-pill bb-pill--on" href="#/onair" aria-current="page"><span className="bb-dot" aria-hidden="true" />On Air</a>
           <a className="bb-pill" href="#/guide">
@@ -98,80 +76,96 @@ export function BlockBoard() {
             Guide
           </a>
         </nav>
-        <span className="bb-rule bb-rule--wide" aria-hidden="true" />
-        <div className="bb-now">
-          <span className="bb-label">Now playing</span>
-          <span className="bb-now__title">{on ? on.series_title ?? on.title : status ? "Off the air" : "Acquiring signal…"}</span>
-        </div>
-        <span className="bb-rule" aria-hidden="true" />
         <div className="bb-time">
-          <span className="bb-label">{linkOk ? "Station time" : "No link"}</span>
+          <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>
           <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>
         </div>
       </header>
 
       <main className="bb-body">
-        <section className="bb-blocks" aria-labelledby="bb-today">
-          <h2 className="bb-label bb-label--lg" id="bb-today">Today on {name}</h2>
-          {blocks == null && <p className="bb-empty">Loading today's blocks…</p>}
-          {blocks != null && today.length === 0 && (
-            <p className="bb-empty">No blocks are set for today. Add one under Blocks and it shows up here.</p>
-          )}
-          {today.map((b, i) => {
-            const live = b === current;
-            const count = countFor(b);
-            return (
-              <article key={b.id} className={`bb-card ${live ? "is-live" : ""}`} style={{ ["--block" as string]: b.color ?? undefined }}>
-                <div className="bb-card__copy">
-                  <div className="bb-card__meta">
-                    <span className="bb-card__num">{pad(i + 1)}</span>
-                    <span>{minToTime(b.start_min)} – {minToTime(b.end_min)}</span>
-                    {live && <span className="bb-tag"><span className="bb-dot" aria-hidden="true" />Live</span>}
-                  </div>
-                  <h3 className="bb-card__title">{b.name}</h3>
-                  <p className="bb-card__desc">
-                    {b.notes?.trim() || (count ? `${count} program${count === 1 ? "" : "s"} today.` : "Programs to be picked.")}
-                  </p>
+        {/* 1. What's on now */}
+        <section className="bb-hero" aria-labelledby="bb-now-title">
+          <Still mediaId={on?.media_id ?? null} label={on?.block ?? ""} className="bb-hero__still" />
+          <div className="bb-hero__copy">
+            <div className="bb-eyebrow">
+              <span className="bb-live"><span className="bb-dot" aria-hidden="true" />{on ? "On air now" : "Stand by"}</span>
+              {on?.block && <span className="bb-label">{on.block}</span>}
+            </div>
+            <h1 className="bb-hero__title" id="bb-now-title">
+              {on ? showName(on) : status ? "Off the air" : "Acquiring signal…"}
+            </h1>
+            {on && subLine(on) && <p className="bb-hero__sub">{subLine(on)}</p>}
+            {on?.info && <p className="bb-hero__info">{on.info}</p>}
+            {on && (
+              <div className="bb-progress">
+                <div className="bb-progress__bar" role="progressbar" aria-label="Time through this program"
+                     aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+                  <span style={{ width: `${pct}%` }} />
                 </div>
-                <Still mediaId={stillFor(b)} label={b.name} />
-              </article>
-            );
-          })}
+                <div className="bb-progress__meta">
+                  <span>{hm(on.start, tz)}</span>
+                  <b>{Math.max(0, Math.ceil((on.end - now) / 60))} min left</b>
+                  <span>{hm(on.end, tz)}</span>
+                </div>
+              </div>
+            )}
+            {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
+          </div>
         </section>
 
-        <aside className="bb-feature" aria-labelledby="bb-feature-title">
-          <div className="bb-label bb-label--lg bb-feature__eyebrow">
-            <span className="bb-dot" aria-hidden="true" />Featured — {on ? "Live" : "Stand by"}
-          </div>
-          <h2 className="bb-feature__title" id="bb-feature-title">{on ? on.series_title ?? on.title : "Off the air"}</h2>
-          <Still mediaId={on?.media_id ?? null} label={on?.block ?? "On air"} />
+        {/* 2. What's next, then the rest of the evening */}
+        <section className="bb-next" aria-label="Coming up">
+          {next ? (
+            <article className="bb-next__main">
+              <Still mediaId={next.media_id} label="" className="bb-next__still" />
+              <div className="bb-next__copy">
+                <div className="bb-eyebrow">
+                  <span className="bb-label bb-label--accent">Up next</span>
+                  <span className="bb-label">{hm(next.start, tz)} · {until(next.start - now)}</span>
+                </div>
+                <h2 className="bb-next__title">{showName(next)}</h2>
+                {subLine(next) && <p className="bb-next__sub">{subLine(next)}</p>}
+              </div>
+            </article>
+          ) : (
+            <p className="bb-empty">Nothing else is scheduled yet.</p>
+          )}
+          {later.length > 0 && (
+            <ol className="bb-later" aria-label="Later">
+              {later.map((e) => (
+                <li key={e.id}>
+                  <time>{hm(e.start, tz)}</time>
+                  <span className="bb-later__title">{showName(e)}{episodeLabel(e) && <small> {episodeLabel(e)}</small>}</span>
+                  {e.block && e.block !== on?.block && <span className="bb-later__block">{e.block}</span>}
+                </li>
+              ))}
+              <li className="bb-later__more"><a href="#/guide">Full guide →</a></li>
+            </ol>
+          )}
+        </section>
 
-          <ol className="bb-rundown">
-            {rows.map((r) => (
-              <li key={r.key} className={r.now ? "is-now" : ""}>
-                <time>{hm(r.now ? now : r.start, tz)}</time>
-                <span className="bb-rundown__title">{r.title}</span>
-                {r.now && <span className="bb-tag bb-tag--solid"><span className="bb-dot" aria-hidden="true" />Now</span>}
-              </li>
-            ))}
-            {status && rows.length === 0 && <li><span className="bb-rundown__title">Nothing else scheduled today.</span></li>}
-          </ol>
-
-          <div className="bb-day">
-            <h3 className="bb-label bb-label--lg">Where we are today</h3>
-            <div className="bb-track" role="img"
-                 aria-label={`${minToTime(Math.floor(nowMin))}, ${Math.round(pos(nowMin))}% through today's blocks`}>
-              <span className="bb-track__fill" style={{ width: `${pos(nowMin)}%` }} />
-              {ticks.slice(1, -1).map((m) => <span key={m} className="bb-track__tick" style={{ left: `${pos(m)}%` }} />)}
-              {nowMin >= span.start && nowMin <= span.end && (
-                <span className="bb-track__pin" style={{ left: `${pos(nowMin)}%` }} />
-              )}
-            </div>
-            <div className="bb-scale">
-              {ticks.map((m) => <span key={m} style={{ left: `${pos(m)}%` }}>{minToTime(m)}</span>)}
-            </div>
-          </div>
-        </aside>
+        {/* 3. Today's blocks, for context */}
+        {today.length > 0 && (
+          <section className="bb-day" aria-labelledby="bb-day-title">
+            <h2 className="bb-label bb-label--lg" id="bb-day-title">Today on {name}</h2>
+            <ol className="bb-strip">
+              {today.map((b) => {
+                const live = nowMin >= b.start_min && nowMin < b.end_min;
+                const past = nowMin >= b.end_min;
+                const fill = live ? ((nowMin - b.start_min) / (b.end_min - b.start_min)) * 100 : past ? 100 : 0;
+                return (
+                  <li key={b.id} className={`bb-seg ${live ? "is-live" : ""} ${past ? "is-past" : ""}`}
+                      style={{ flexGrow: b.end_min - b.start_min }}>
+                    <span className="bb-seg__bar" aria-hidden="true"><span style={{ width: `${fill}%` }} /></span>
+                    <span className="bb-seg__time">{minToTime(b.start_min)}–{minToTime(b.end_min)}</span>
+                    <span className="bb-seg__name">{b.name}{live && <span className="bb-sr"> (on now)</span>}</span>
+                    {b.notes && <span className="bb-seg__notes">{b.notes}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
       </main>
     </div>
   );
