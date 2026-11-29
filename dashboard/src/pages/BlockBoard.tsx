@@ -21,6 +21,20 @@ function until(sec: number): string {
 }
 
 const showName = (e: Entry) => e.series_title ?? e.title;
+
+/** Whether the station is really on the air, as far as the board can tell. Orange "live" styling is only for
+ *  "live"; the other states say plainly what's wrong instead of implying the schedule is airing. */
+type Air = "live" | "lost" | "off" | "standby";
+function useAir(): Air {
+  const { status, linkOk } = useStation();
+  if (!status || !linkOk) return "lost";
+  const e = status.engine;
+  if (!e) return "off";
+  if (e.mode === "slate") return "standby";
+  if (e.mode !== "on_air") return "off";
+  if (e.backend !== "simulate" && !e.player_alive) return "off";
+  return "live";
+}
 function Still({ mediaId, label, className = "" }: { mediaId: number | null; label: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [mediaId]);
@@ -37,7 +51,10 @@ function Still({ mediaId, label, className = "" }: { mediaId: number | null; lab
 
 export function BlockBoard() {
   const { status, tz } = useStation();
-  const now = useTick(1000);
+  const air = useAir();
+  const tick = useTick(1000);
+  // Without a link the clock stops at the last moment the station answered, so nothing counts down on a guess.
+  const now = air === "lost" && status ? status.server_time : tick;
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [recent, setRecent] = useState<Entry[]>([]);
   const name = status?.station.name ?? "UHF 13";
@@ -79,7 +96,7 @@ export function BlockBoard() {
 
 
   return (
-    <div className="bb-body">
+    <div className={`bb-body is-${air}`}>
         <HealthBanner />
 
         {/* 1. What's on now (or, during a break, the program coming back) */}
@@ -90,15 +107,24 @@ export function BlockBoard() {
           </div>
           <div className="bb-hero__copy">
             <div className="bb-eyebrow">
-              <span className="bb-live"><span className="bb-dot" aria-hidden="true" />
-                {inBreak ? "In a break" : on ? "On air now" : "Stand by"}
+              <span className={`bb-live bb-live--${air}`}><span className="bb-dot" aria-hidden="true" />
+                {air === "lost" ? "Signal lost"
+                  : air === "off" ? (status?.engine?.mode === "recovering" ? "Recovering" : status?.engine?.mode === "starting" ? "Starting up" : "Off air")
+                  : air === "standby" ? "Stand by"
+                  : inBreak ? "In a break" : on ? "On air now" : "Stand by"}
               </span>
               {inBreak && <span className="bb-label bb-label--ink">Back at {hm(next!.start, tz)}</span>}
               {!inBreak && on && <span className="bb-label bb-label--ink">{KIND_LABEL[on.kind]}{!on.series_title && on.year ? ` · ${on.year}` : ""}</span>}
               {featured?.block && <span className="bb-label">{featured.block}</span>}
               {!inBreak && on && <span className="bb-label bb-hero__window">{hm(on.start, tz)} → {hm(on.end, tz)}</span>}
             </div>
-            {inBreak && (
+            {status && air === "lost" && (
+              <p className="bb-airing">No contact with the station since {hm(status.server_time, tz)}. Last known schedule:</p>
+            )}
+            {(air === "off" || air === "standby") && featured && (
+              <p className="bb-airing">Nothing is airing right now. Scheduled:</p>
+            )}
+            {air === "live" && inBreak && (
               <p className="bb-airing">Now airing: <b>{on!.title}</b> · {KIND_LABEL[on!.kind]}. Coming back:</p>
             )}
             <h1 className="bb-hero__title" id="bb-now-title">
@@ -262,6 +288,7 @@ export function BoardShell({ route, routes, icons, children }: {
   route: string; routes: readonly { id: string; label: string }[]; icons: Record<string, string>; children: ReactNode;
 }) {
   const { status, linkOk, tz } = useStation();
+  const air = useAir();
   const now = useTick(1000);
   const name = status?.station.name ?? "UHF 13";
   const channel = status?.station.channel ?? 13;
@@ -283,7 +310,7 @@ export function BoardShell({ route, routes, icons, children }: {
             <a key={r.id} href={`#/${r.id}`} className={`bb-pill ${r.id === route ? "bb-pill--on" : ""}`}
                aria-current={r.id === route ? "page" : undefined}>
               {r.id === "onair"
-                ? <span className="bb-dot" aria-hidden="true" />
+                ? <span className={`bb-dot ${air === "live" ? "" : "is-off"}`} aria-hidden="true" />
                 : <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[r.id]} /></svg>}
               {r.label}
             </a>

@@ -174,7 +174,16 @@ html[data-theme="board"] body { background: var(--bb-page); }
   background: var(--bb-accent); color: var(--bb-on-accent);
   font-family: var(--bb-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
 }
-.bb-live .bb-dot { animation: bb-pulse 2s ease-in-out infinite; }
+.bb-live--live .bb-dot { animation: bb-pulse 2s ease-in-out infinite; }
+/* Not live: grey when the board can't tell (no link) or the station is on stand by, red when it's off air. */
+.bb-live--lost, .bb-live--standby { background: var(--bb-chip); color: var(--bb-ink-2); }
+.bb-live--off { background: var(--bb-red); color: #fff; }
+.bb-body:not(.is-live) .bb-progress { opacity: 0.5; }
+.bb-body:not(.is-live) .bb-progress__bar span,
+.bb-body:not(.is-live) .bb-seg.is-live .bb-seg__bar span { background: var(--bb-muted); }
+.bb-body:not(.is-live) .bb-seg.is-live .bb-seg__time { color: var(--bb-muted); }
+.bb-body.is-lost .bb-hero__still { opacity: 0.6; }
+.bb-pill .bb-dot.is-off { background: var(--bb-muted); }
 @keyframes bb-pulse { 50% { opacity: 0.25; } }
 .bb-hero__title {
   font-size: clamp(44px, 5.6vw, 88px); font-weight: 800; letter-spacing: -0.04em; line-height: 0.95;

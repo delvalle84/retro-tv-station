@@ -100,7 +100,8 @@ python tools\make_test_media.py --quick   # fake programs, ads and station IDs i
 python -m station run                      # scan, schedule, play, serve the dashboard
 ```
 
-- Dashboard: http://localhost:8080
+- Dashboard: http://localhost:8080 (the Block Board, in light or dark). The original Station Control console
+  is at `/classic`, and the console in an alternate theme at `/alt`.
 - `python -m station run --simulate` runs without opening a video window.
 - `python -m station now` shows what's on air; `python -m station schedule --show 6` prints the next 6 hours.
 

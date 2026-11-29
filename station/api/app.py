@@ -147,16 +147,19 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         """The page must be re-checked after an update, or a browser keeps running the old dashboard.
         Its scripts and styles have content hashes in their names, so those can be cached."""
         response = await call_next(request)
-        if request.url.path in ("/", "/index.html", "/alt", "/alt/", "/board", "/board/"):
+        if request.url.path in ("/", "/index.html", "/alt", "/alt/", "/board", "/board/", "/classic", "/classic/"):
             response.headers["Cache-Control"] = "no-cache"
         return response
 
     if (WEB_DIR / "index.html").exists():
-        # /alt (alternate theme) and /board (Block Board) are the same page; it picks the variant from its path.
+        # One page, several looks; it picks from its path. / is the Block Board (also at /board for old links),
+        # /classic the original console, /alt the console in the portfolio theme.
         @app.get("/alt", include_in_schema=False)
         @app.get("/alt/", include_in_schema=False)
         @app.get("/board", include_in_schema=False)
         @app.get("/board/", include_in_schema=False)
+        @app.get("/classic", include_in_schema=False)
+        @app.get("/classic/", include_in_schema=False)
         def dashboard_variant():
             return FileResponse(WEB_DIR / "index.html")
 
