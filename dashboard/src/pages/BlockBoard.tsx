@@ -329,7 +329,7 @@ export function BoardShell({ route, routes, icons, children }: {
         </nav>
         <ModeSwitch />
         <div className="bb-time">
-          <span className="bb-label">{linkOk ? `Channel ${channel} · Station time` : "No link to the station"}</span>
+          <span className="bb-label">{linkOk ? "Station time" : "No link to the station"}</span>
           <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>
         </div>
       </header>
