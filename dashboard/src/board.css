@@ -198,7 +198,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-crt__fx::after {    /* hum bar */
   content: ""; left: 0; right: 0; top: 0; height: 28%;
   background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.07) 45%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.07) 55%, transparent);
-  animation: bb-hum 9s linear infinite;
+  animation: bb-hum 20s linear infinite;
 }
 @keyframes bb-grain {
   0% { transform: translate(0, 0); } 20% { transform: translate(-22px, 14px); } 40% { transform: translate(18px, -26px); }
