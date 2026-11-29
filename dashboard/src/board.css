@@ -243,7 +243,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-readouts > div + div { border-left: 1px solid var(--bb-line); }
 .bb-readouts dt { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-readouts dd { margin: 4px 0 0; font-family: var(--bb-mono); font-size: clamp(20px, 2vw, 28px); font-weight: 500; font-variant-numeric: tabular-nums; }
-.bb-readouts .is-key dd { font-weight: 700; }
+.bb-readouts .is-key dd { font-weight: 700; color: var(--bb-accent); }   /* time left: the number that matters */
 .bb-reason {
   display: grid; gap: 6px; padding: 14px 18px; border-left: 4px solid var(--bb-ink); border-radius: 0 12px 12px 0;
   background: var(--bb-chip); font-size: 16px; line-height: 1.45; color: var(--bb-ink-2);
