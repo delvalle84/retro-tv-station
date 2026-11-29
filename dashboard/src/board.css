@@ -257,22 +257,39 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-later__more a { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bb-ink); text-decoration: underline; text-underline-offset: 4px; }
 
 /* 3. Today's blocks: a quiet strip, each block as wide as it is long. */
-.bb-day { display: grid; gap: 16px; padding-top: 32px; border-top: 1px solid var(--bb-line-strong); }
-.bb-strip { display: flex; gap: 6px; }
-.bb-seg { flex: 1 1 0; display: grid; gap: 4px; align-content: start; min-width: 64px; }   /* short blocks keep a readable label */
-.bb-seg__bar { position: relative; height: 10px; border-radius: 5px; background: var(--bb-track); overflow: hidden; margin-bottom: 6px; }
+/* Equal tiles rather than a to-scale strip: blocks overlap (a matinee inside the daytime rotation) and short
+   ones got too thin to read. Each tile carries its own progress bar; the one on now is outlined. */
+.bb-day { display: grid; gap: 20px; margin-top: 16px; }
+.bb-strip { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 12px; }
+.bb-seg {
+  display: grid; gap: 6px; align-content: start; min-width: 0; padding: 16px 18px 18px;
+  background: var(--bb-card); border: 1px solid var(--bb-line); border-radius: 14px;
+}
+.bb-seg.is-live { border-color: var(--bb-accent); }
+.bb-seg.is-past { opacity: 0.6; }
+.bb-seg__bar { position: relative; height: 6px; border-radius: 3px; background: var(--bb-track); overflow: hidden; margin-bottom: 8px; }
 .bb-seg__bar span { position: absolute; inset: 0 auto 0 0; background: var(--bb-past); }
 .bb-seg.is-live .bb-seg__bar span { background: var(--bb-accent); }
 .bb-seg__time { font-family: var(--bb-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--bb-muted); font-variant-numeric: tabular-nums; }
-.bb-seg__name { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-seg__notes { font-size: 13px; color: var(--bb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-seg__time { display: flex; align-items: center; gap: 10px; }
+.bb-seg__now {
+  padding: 2px 8px; border-radius: 999px; background: var(--bb-accent); color: var(--bb-on-accent);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.bb-body:not(.is-live) .bb-seg__now { background: var(--bb-chip); color: var(--bb-ink-2); }
+.bb-body:not(.is-live) .bb-seg.is-live { border-color: var(--bb-line-strong); }
+.bb-seg__name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.bb-seg__notes {
+  font-size: 14px; line-height: 1.4; color: var(--bb-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .bb-seg.is-past .bb-seg__name, .bb-seg.is-past .bb-seg__notes { color: var(--bb-muted); }
 .bb-seg.is-live .bb-seg__time { color: var(--bb-accent); font-weight: 600; }
 
 /* 4. Station status and transmitter log (the console's own panels, restyled by theme-board.css). */
 .bb-station {
   display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start;
-  padding-top: 32px; border-top: 1px solid var(--bb-line-strong);
+  margin-top: 16px;
 }
 .bb-station .log-lines { max-height: 232px; }
 
@@ -287,6 +304,7 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-main--onair { padding: 0; }
   .bb-hero, .bb-next, .bb-station { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .bb-hero { grid-template-areas: "media" "copy" "aside"; grid-template-rows: auto; }
+  .bb-strip { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   .bb-hero__still { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 640px) {
@@ -318,10 +336,9 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-later li { grid-template-columns: 56px minmax(0, 1fr); }
   .bb-later__title small { margin-left: 6px; font-family: var(--bb-mono); font-size: 12px; font-weight: 500; color: var(--bb-muted); }
 .bb-later__block { display: none; }
-  .bb-day { padding-top: 24px; }
-  .bb-strip { flex-direction: column; gap: 14px; }
-  .bb-seg { flex-grow: 0 !important; }
-  .bb-seg__notes { white-space: normal; }
+  .bb-day, .bb-station { margin-top: 0; }
+  .bb-strip { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .bb-seg { padding: 14px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board *, .board *::before { transition: none !important; animation: none !important; }
