@@ -12,6 +12,18 @@ const VIEW_KEY = "uhf13.libraryView";
 const loadView = (): View => { try { return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list"; } catch { return "list"; } };
 const saveView = (v: View) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: applies for this visit */ } };
 
+const STATUSES: [string, string][] = [
+  ["all", "Any status"], ["available", "Available"], ["offline", "Offline"], ["disabled", "Disabled"], ["held", "On hold"],
+];
+/** What each status means, shown under the filters when one is picked (and as a tooltip on the option). */
+const STATUS_HELP: Record<string, string> = {
+  all: "Everything in the library.",
+  available: "Available: the file is on its drive and can be scheduled.",
+  offline: "Offline: the file is missing from its drive or folder. It keeps its tags, collections and history, and comes back on the next scan if the file returns.",
+  disabled: "Disabled: switched off by hand, so it never airs. Turn it back on in its editor.",
+  held: "On hold: given a “Don’t repeat for” time, by you in its editor or by the Director. The schedule skips it until the hold ends.",
+};
+
 export function LibraryPage() {
   const [tab, setTab] = useState<Tab>("media");
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -108,11 +120,7 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
           {(["program", "short", "commercial", "bumper"] as Kind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-          <option value="all">Any status</option>
-          <option value="available">Available</option>
-          <option value="offline">Offline</option>
-          <option value="disabled">Disabled</option>
-          <option value="held">On hold</option>
+          {STATUSES.map(([v, label]) => <option key={v} value={v} title={STATUS_HELP[v]}>{label}</option>)}
         </select>
         <select value={collectionFilter ?? ""} onChange={(e) => setCollectionFilter(e.target.value ? Number(e.target.value) : null)} aria-label="Collection">
           <option value="">Any collection</option>
@@ -130,6 +138,7 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
           <option value="duration">Sort: Longest</option>
         </select>
       </div>
+      {status !== "all" && <p className="hint filters-hint">{STATUS_HELP[status]}</p>}
 
       <Panel title="Media" className="media-panel" aside={
         <span className="mono">

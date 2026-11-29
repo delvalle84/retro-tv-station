@@ -552,6 +552,7 @@ input[type="range"] { width: 100%; max-width: 424px; accent-color: var(--phos); 
 
 /* ---------- Library ---------- */
 
+.filters-hint { margin: var(--s8) 0 0; }
 .filters { display: grid; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)); gap: var(--s8); }
 .media-panel .panel-body { padding: 0; }
 .media-table { display: flex; flex-direction: column; }
