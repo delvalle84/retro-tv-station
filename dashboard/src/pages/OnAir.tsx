@@ -120,13 +120,13 @@ function UpNext() {
 }
 
 /** The small line under a guide title: episode number and title for TV, year for films. */
-function subline(e: Entry): string {
+export function subline(e: Entry): string {
   if (!e.series_title) return e.year ? String(e.year) : "";
   return [episodeLabel(e), episodeTitle(e.title, e.series_title)].filter(Boolean).join(" · ");
 }
 
 /** The program notes without a leading "Episode Title: " that repeats the heading just above them. */
-function synopsis(e: Entry): string {
+export function synopsis(e: Entry): string {
   const info = (e.info ?? "").trim();
   const colon = info.indexOf(":");
   if (colon <= 0 || colon > 120) return info;

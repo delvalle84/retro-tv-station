@@ -54,6 +54,8 @@ html[data-theme="board"] body { background: var(--bb-page); }
 }
 .bb-label--lg { font-size: 13px; font-weight: 600; letter-spacing: 0.22em; color: var(--bb-ink); }
 .bb-label--accent { color: var(--bb-accent); font-weight: 600; }
+.bb-label--ink { color: var(--bb-ink); font-weight: 600; }
+.bb-hero__window { margin-left: auto; font-size: 14px; color: var(--bb-ink); font-variant-numeric: tabular-nums; }
 .bb-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 .bb-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 
@@ -111,8 +113,10 @@ html[data-theme="board"] body { background: var(--bb-page); }
 
 /* 1. Hero: the program on air. */
 .bb-hero {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start;
 }
+.bb-hero__media { display: grid; gap: 12px; min-width: 0; }
+.bb-tech { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--bb-mono); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bb-muted); }
 .bb-hero__copy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .bb-live {
   display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-radius: 999px;
@@ -130,11 +134,16 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-progress { display: grid; gap: 10px; margin-top: 8px; }
 .bb-progress__bar { height: 12px; border-radius: 6px; background: var(--bb-track); overflow: hidden; }
 .bb-progress__bar span { display: block; height: 100%; background: var(--bb-accent); border-radius: 6px; transition: width 1s linear; }
-.bb-progress__meta {
-  display: flex; justify-content: space-between; gap: 16px;
-  font-family: var(--bb-mono); font-size: 15px; font-variant-numeric: tabular-nums; color: var(--bb-muted);
+.bb-readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 6px 0 0; border: 1px solid var(--bb-line); border-radius: 12px; background: var(--bb-card); }
+.bb-readouts > div { padding: 12px 16px; min-width: 0; }
+.bb-readouts > div + div { border-left: 1px solid var(--bb-line); }
+.bb-readouts dt { font-family: var(--bb-mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bb-muted); }
+.bb-readouts dd { margin: 4px 0 0; font-family: var(--bb-mono); font-size: clamp(20px, 2vw, 28px); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bb-readouts .is-key dd { color: var(--bb-accent); font-weight: 600; }
+.bb-reason {
+  display: grid; gap: 6px; padding: 14px 18px; border-left: 4px solid var(--bb-ink); border-radius: 0 10px 10px 0;
+  background: var(--bb-chip); font-size: 16px; line-height: 1.45; color: var(--bb-ink-2);
 }
-.bb-progress__meta b { color: var(--bb-ink); font-weight: 600; }
 
 /* 2. Up next (large) and later (list). */
 .bb-next {
@@ -146,6 +155,10 @@ html[data-theme="board"] body { background: var(--bb-page); }
 .bb-next__copy { display: grid; gap: 10px; min-width: 0; }
 .bb-next__title { font-size: clamp(28px, 2.8vw, 40px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
 .bb-next__sub { font-family: var(--bb-mono); font-size: 14px; color: var(--bb-ink-2); }
+.bb-next__info {
+  font-size: 15px; line-height: 1.45; color: var(--bb-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .bb-later { display: grid; align-content: center; }
 .bb-later li {
   display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 16px; align-items: baseline;
@@ -199,6 +212,9 @@ html[data-theme="board"] body { background: var(--bb-page); }
   .bb-body { padding: 16px; gap: 24px; }
   .bb-hero__copy { gap: 14px; }
   .bb-hero__info { font-size: 16px; }
+  .bb-hero__window { margin-left: 0; }
+  .bb-readouts > div { padding: 10px 12px; }
+  .bb-readouts dt { font-size: 10px; letter-spacing: 0.1em; }
   .bb-next { padding-top: 24px; }
   .bb-next__main { grid-template-columns: 112px minmax(0, 1fr); gap: 16px; }
   .bb-next__still .bb-still__mark { font-size: 18px; }

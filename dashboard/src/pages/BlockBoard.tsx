@@ -4,7 +4,8 @@
 // the other sections are the regular console pages, restyled light by theme-board.css.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
-import { episodeLabel, hm, hmsClock, minToTime, pad, stationDate, stationMidnight } from "../format";
+import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
+import { subline, synopsis } from "./OnAir";
 import { useStation, useTick } from "../station";
 
 /** Today's weekday in the blocks' numbering (Mon = 0). */
@@ -18,13 +19,6 @@ function until(sec: number): string {
 }
 
 const showName = (e: Entry) => e.series_title ?? e.title;
-/** The line under a show's name: the episode title and number, or the year for a film. */
-function subLine(e: Entry): string {
-  const ep = episodeLabel(e);
-  const epTitle = e.series_title && e.title !== e.series_title ? e.title.replace(`${e.series_title}: `, "") : "";
-  return [epTitle, ep, !ep && e.year ? String(e.year) : ""].filter(Boolean).join(" · ");
-}
-
 function Still({ mediaId, label, className = "" }: { mediaId: number | null; label: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [mediaId]);
@@ -57,6 +51,10 @@ export function BlockBoard() {
   }, [blocks, Math.floor((now + tz) / 86400), tz]);
 
   const nowMin = (now - midnight) / 60;
+  const tech = on ? [
+    on.width && on.height ? `${on.width}×${on.height}` : null, on.video_codec, on.audio_codec,
+    `Entry #${on.id}`, on.media_id ? `Media #${on.media_id}` : null,
+  ].filter(Boolean) as string[] : [];
   const elapsed = on ? Math.min(on.duration, Math.max(0, now - on.start)) : 0;
   const pct = on && on.duration > 0 ? (elapsed / on.duration) * 100 : 0;
 
@@ -65,29 +63,37 @@ export function BlockBoard() {
     <div className="bb-body">
         {/* 1. What's on now */}
         <section className="bb-hero" aria-labelledby="bb-now-title">
-          <Still mediaId={on?.media_id ?? null} label={on?.block ?? ""} className="bb-hero__still" />
+          <div className="bb-hero__media">
+            <Still mediaId={on?.media_id ?? null} label={on?.block ?? ""} className="bb-hero__still" />
+            {on && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
+          </div>
           <div className="bb-hero__copy">
             <div className="bb-eyebrow">
               <span className="bb-live"><span className="bb-dot" aria-hidden="true" />{on ? "On air now" : "Stand by"}</span>
+              {on && <span className="bb-label bb-label--ink">{KIND_LABEL[on.kind]}{!on.series_title && on.year ? ` · ${on.year}` : ""}</span>}
               {on?.block && <span className="bb-label">{on.block}</span>}
+              {on && <span className="bb-label bb-hero__window">{hm(on.start, tz)} → {hm(on.end, tz)}</span>}
             </div>
             <h1 className="bb-hero__title" id="bb-now-title">
               {on ? showName(on) : status ? "Off the air" : "Acquiring signal…"}
             </h1>
-            {on && subLine(on) && <p className="bb-hero__sub">{subLine(on)}</p>}
-            {on?.info && <p className="bb-hero__info">{on.info}</p>}
+            {on && subline(on) && <p className="bb-hero__sub">{subline(on)}</p>}
+            {on?.info && <p className="bb-hero__info">{synopsis(on)}</p>}
             {on && (
               <div className="bb-progress">
                 <div className="bb-progress__bar" role="progressbar" aria-label="Time through this program"
                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
                   <span style={{ width: `${pct}%` }} />
                 </div>
-                <div className="bb-progress__meta">
-                  <span>{hm(on.start, tz)}</span>
-                  <b>{Math.max(0, Math.ceil((on.end - now) / 60))} min left</b>
-                  <span>{hm(on.end, tz)}</span>
-                </div>
+                <dl className="bb-readouts">
+                  <div><dt>Elapsed</dt><dd>{hms(elapsed)}</dd></div>
+                  <div className="is-key"><dt>Remaining</dt><dd>{hms(on.duration - elapsed)}</dd></div>
+                  <div><dt>Slot length</dt><dd>{hms(on.duration)}</dd></div>
+                </dl>
               </div>
+            )}
+            {on?.reason && (
+              <p className="bb-reason"><span className="bb-label">Why this is on</span>{on.reason}</p>
             )}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>
@@ -104,7 +110,8 @@ export function BlockBoard() {
                   <span className="bb-label">{hm(next.start, tz)} · {until(next.start - now)}</span>
                 </div>
                 <h2 className="bb-next__title">{showName(next)}</h2>
-                {subLine(next) && <p className="bb-next__sub">{subLine(next)}</p>}
+                {subline(next) && <p className="bb-next__sub">{subline(next)}</p>}
+                {next.info && <p className="bb-next__info">{synopsis(next)}</p>}
               </div>
             </article>
           ) : (
