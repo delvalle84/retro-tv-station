@@ -77,7 +77,20 @@ body {
 .console {
   max-width: 1440px;
   margin: 0 auto;
-  padding: max(var(--gutter), env(safe-area-inset-top)) var(--gutter) calc(var(--gutter) * 2);
+  /* Installed to an iPhone home screen, the page runs full-bleed under a see-through status bar
+     (viewport-fit=cover + black-translucent). Start the masthead a gutter below the notch / Dynamic
+     Island; env() is 0 in a normal browser tab, so desktop is unchanged. */
+  padding: calc(env(safe-area-inset-top, 0px) + var(--gutter)) max(var(--gutter), env(safe-area-inset-right, 0px))
+           calc(var(--gutter) * 2 + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
+}
+
+/* A solid band behind the status bar so content scrolling up never shows through the clock and camera. */
+body::before {
+  content: "";
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  pointer-events: none;
 }
 
 main > div { display: flex; flex-direction: column; gap: var(--gutter); }
@@ -457,7 +470,7 @@ input[type="range"] { width: 100%; max-width: 424px; accent-color: var(--phos); 
   width: min(520px, 100%); height: 100%; background: var(--panel); border-left: 1px solid var(--line-strong);
   display: flex; flex-direction: column; box-shadow: -20px 0 50px rgba(0, 0, 0, 0.5); animation: slide 0.18s ease-out;
 }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); padding: var(--s16); background: var(--panel-head); border-bottom: 1px solid var(--line); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); padding: var(--s16); padding-top: calc(var(--s16) + env(safe-area-inset-top, 0px)); background: var(--panel-head); border-bottom: 1px solid var(--line); }
 .drawer-head h2 { margin: 0; font-size: 22px; font-weight: 700; font-stretch: 75%; color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer-body { flex: 1; overflow-y: auto; padding: var(--s16) var(--s16) var(--s24); overscroll-behavior: contain; }
 .drawer-foot { display: flex; gap: var(--s8); flex-wrap: wrap; padding: var(--s16) var(--s16) max(var(--s16), env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel-head); }
