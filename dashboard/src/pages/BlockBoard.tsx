@@ -110,6 +110,7 @@ export function BlockBoard() {
   const now = air === "lost" && status ? status.server_time : tick;
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [recent, setRecent] = useState<Entry[]>([]);
+  const [fullInfo, setFullInfo] = useState(false);   // phones show 3 lines of the synopsis until tapped
   const name = status?.station.name ?? "UHF 13";
   const on = status?.on_air ?? null;
   const next = status?.next_program ?? null;
@@ -137,10 +138,6 @@ export function BlockBoard() {
     [blocks, Math.floor((now + tz) / 86400), tz]);
 
   const nowMin = (now - midnight) / 60;
-  const tech = on && !inBreak ? [
-    on.width && on.height ? `${on.width}×${on.height}` : null, on.video_codec, on.audio_codec,
-    `Entry #${on.id}`, on.media_id ? `Media #${on.media_id}` : null,
-  ].filter(Boolean) as string[] : [];
   const length = span ? Math.max(0, span.end - span.start) : 0;
   const elapsed = span ? Math.min(length, Math.max(0, now - span.start)) : 0;
   const pct = length > 0 ? (elapsed / length) * 100 : 0;
@@ -164,7 +161,6 @@ export function BlockBoard() {
                 <p className="bb-chyron"><span className="bb-chyron__label">Why this is on</span>{featured.reason}</p>
               )}
             </div>
-            {tech.length > 0 && <div className="bb-tech">{tech.map((t) => <span key={t}>{t}</span>)}</div>}
           </div>
           <div className="bb-hero__copy">
             <div className="bb-eyebrow">
@@ -191,7 +187,11 @@ export function BlockBoard() {
               {featured ? showName(featured) : status ? "Off the air" : "Acquiring signal…"}
             </h1>
             {featured && subline(featured) && <p className="bb-hero__sub">{subline(featured)}</p>}
-            {featured?.info && <p className="bb-hero__info">{synopsis(featured)}</p>}
+            {featured?.info && (
+              <p className={`bb-hero__info ${fullInfo ? "is-open" : ""}`} onClick={() => setFullInfo((v) => !v)}>
+                {synopsis(featured)}
+              </p>
+            )}
             {span && (
               <div className="bb-progress">
                 <div className="bb-progress__bar" role="progressbar"
@@ -326,15 +326,25 @@ const MODES: { value: BoardMode; label: string; icon: string }[] = [
 /** Auto / Light / Dark for the board look. */
 function ModeSwitch() {
   const [mode, setMode] = useState<BoardMode>(getBoardMode);
+  const pick = (m: BoardMode) => { setMode(m); setBoardMode(m); };
+  const i = MODES.findIndex((m) => m.value === mode);
+  const nextMode = MODES[(i + 1) % MODES.length];
   return (
-    <div className="bb-mode" role="group" aria-label="Appearance">
-      {MODES.map((m) => (
-        <button key={m.value} type="button" aria-pressed={mode === m.value} aria-label={m.label} title={m.label}
-                onClick={() => { setMode(m.value); setBoardMode(m.value); }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="bb-mode" role="group" aria-label="Appearance">
+        {MODES.map((m) => (
+          <button key={m.value} type="button" aria-pressed={mode === m.value} aria-label={m.label} title={m.label}
+                  onClick={() => pick(m.value)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg>
+          </button>
+        ))}
+      </div>
+      {/* Phones: one button showing the current look; each tap moves to the next. */}
+      <button type="button" className="bb-mode-cycle" onClick={() => pick(nextMode.value)}
+              aria-label={`Appearance: ${MODES[i].label}. Switch to ${nextMode.label}`} title={MODES[i].label}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={MODES[i].icon} /></svg>
+      </button>
+    </>
   );
 }
 
@@ -363,16 +373,21 @@ export function BoardShell({ route, routes, icons, children }: {
         </a>
         <nav className="bb-nav" aria-label="Sections">
           {routes.map((r) => (
-            <a key={r.id} href={`#/${r.id}`} className={`bb-pill ${r.id === route ? "bb-pill--on" : ""}`}
+            <a key={r.id} href={`#/${r.id}`} className={`bb-pill bb-pill--${r.id} ${r.id === route ? "bb-pill--on" : ""}`}
                aria-current={r.id === route ? "page" : undefined}>
-              {r.id === "onair"
-                ? <span className={`bb-dot ${air === "live" ? "" : "is-off"}`} aria-hidden="true" />
-                : <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[r.id]} /></svg>}
-              {r.label}
+              {/* On Air shows the live dot; the phone tab bar shows its TV icon with the dot as a badge. */}
+              {r.id === "onair" && <span className={`bb-dot ${air === "live" ? "" : "is-off"}`} aria-hidden="true" />}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[r.id]} /></svg>
+              <span className="bb-pill__label">{r.label}</span>
             </a>
           ))}
         </nav>
         <ModeSwitch />
+        {/* Phones: Settings leaves the tab bar (five tabs at most) for a gear beside the appearance button. */}
+        <a href="#/settings" className={`bb-settings-btn ${route === "settings" ? "is-on" : ""}`}
+           aria-label="Settings" aria-current={route === "settings" ? "page" : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons.settings} /></svg>
+        </a>
         <div className="bb-time">
           <span className="bb-label">{linkOk ? "Station time" : "No link to the station"}</span>
           <time className="bb-time__clock">{status ? hmsClock(now, tz).slice(0, 5) : "--:--"}</time>

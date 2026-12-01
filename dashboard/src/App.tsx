@@ -16,7 +16,7 @@ const ICONS: Record<string, string> = {
   library: "M4 6h6l2 2h8v11H4zM4 10h16",
   blocks: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   director: "M12 3v3M5 8h14v11H5zM9 13h.01M15 13h.01M9 16h6M3 12v3M21 12v3",
-  settings: "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1",
+  settings: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4",   // sliders; a sun-like gear read as Light mode
 };
 
 const ROUTES = [
