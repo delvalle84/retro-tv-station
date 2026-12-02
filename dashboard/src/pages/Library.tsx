@@ -171,7 +171,7 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
                 <Thumb mediaId={m.available ? m.id : null} className="mg-thumb" />
                 <span className="mg-title">{m.title}</span>
                 <span className="mg-sub">
-                  {m.series_title ? `${m.series_title} ${episodeLabel(m)}` : m.year ?? m.filename}
+                  {rowMeta(m)}
                 </span>
                 <span className="mg-meta">{KIND_LABEL[m.kind]} · {dur(m.duration_s)}</span>
                 <Badges m={m} now={now} />
@@ -190,11 +190,7 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
                 <span role="cell"><Thumb mediaId={m.available ? m.id : null} /></span>
                 <span role="cell" className="mt-title">
                   {m.title}
-                  <span className="sub">
-                    {m.series_title ? `${m.series_title} ${episodeLabel(m)}` : m.filename}
-                    {m.year ? ` · ${m.year}` : ""}
-                    {m.tags.length ? ` · ${m.tags.join(", ")}` : ""}
-                  </span>
+                  {rowMeta(m) && <span className="sub">{rowMeta(m)}</span>}
                 </span>
                 <span role="cell" className="mt-kind">{KIND_LABEL[m.kind]}</span>
                 <span role="cell" className="mono">{dur(m.duration_s)}</span>
@@ -216,6 +212,19 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
       )}
     </>
   );
+}
+
+/** The line under a title: series, episode and year, leaving out whatever the title already says
+ *  (files are named "Title (Year)" and episodes "Show - S01E02 - Title", so most of it usually is). */
+function rowMeta(m: Media): string {
+  const title = m.title.toLowerCase();
+  const ep = episodeLabel(m);
+  const parts = [
+    m.series_title && !title.includes(m.series_title.toLowerCase()) ? m.series_title : "",
+    ep && !title.includes(ep.toLowerCase()) ? ep : "",
+    m.year && !title.includes(String(m.year)) ? String(m.year) : "",
+  ];
+  return parts.filter(Boolean).join(" · ");
 }
 
 /** Status badges, shared by the list and the grid. Renders nothing when the item is plain and available. */

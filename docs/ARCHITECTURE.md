@@ -255,7 +255,7 @@ override cuts the current program at that moment; a future override re-plans the
 
 **Dashboard:** React 18 + TypeScript + Vite in `dashboard/`, built into `station/web/` so the Pi only needs
 Python. Hash routing, no router or state library. Sections: On Air, Guide, Library (media/series/collections),
-Blocks, Settings (read-only).
+Blocks, Settings (station, schedule and library are editable and saved in `data/settings.json`, which wins over `station.toml`; playback, network and storage are read-only).
 
 **Deliberately deferred:** in-dashboard config editing (M5), drag-to-reschedule in the guide, bulk
 editing, block "hard start" times (a block currently waits for the running program to end).

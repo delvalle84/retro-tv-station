@@ -126,8 +126,8 @@ def cmd_run(cfg: Config, args) -> int:
     if not simulate:   # a simulated test station never holds meetings on its own (they're billed)
         meetings.start()
 
-    host = args.host or cfg.web.host
-    port = args.port or cfg.web.port
+    host = cfg.web.host = args.host or cfg.web.host   # so Settings shows what is really in use
+    port = cfg.web.port = args.port or cfg.web.port
     log.info("Dashboard: http://localhost:%d", port)
     try:
         uvicorn.run(create_app(cfg, engine, director, meetings), host=host, port=port, log_level="warning")

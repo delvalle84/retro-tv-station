@@ -157,7 +157,7 @@ html[data-theme="board"][data-phosphor] {
 /* Drawer and toasts: light sheets over a soft scrim. */
 :where(html[data-theme="board"]) .drawer-scrim { background: var(--bb-scrim); }
 :where(html[data-theme="board"]) .drawer { background: var(--bb-frame); box-shadow: -20px 0 50px rgba(0, 0, 0, 0.18); }
-:where(html[data-theme="board"]) .drawer-head { background: var(--bb-frame); padding: var(--s16) var(--s24); }
+:where(html[data-theme="board"]) .drawer-head { background: var(--bb-frame); padding: calc(var(--s16) + env(safe-area-inset-top, 0px)) var(--s24) var(--s16); }
 :where(html[data-theme="board"]) .toast { background: var(--bb-ink); color: var(--bb-frame); border-color: var(--bb-ink); box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.4); }
 :where(html[data-theme="board"]) .toast.error { color: var(--bb-toast-error); }
 

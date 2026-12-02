@@ -11,12 +11,14 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db
+from station import settings as saved_settings
 from station.api import director_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
 from station.api.programming_routes import tz_offset
 from station.config import Config
+from station.library import folders
 from station.library.probe import ProbeToolMissing
 from station.library.scanner import scan_library
 from station.playout import picture
@@ -138,12 +140,14 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
 
     @app.get("/api/settings")
     def settings():
-        """Read-only view of the running configuration (editing arrives with Pi deployment)."""
+        """The running configuration. Station, library and schedule can be changed with PUT."""
         db_size = cfg.db_path.stat().st_size if cfg.db_path.exists() else 0
         return {
             "version": __version__,
             "station": vars(cfg.station),
-            "library": {"paths": [str(p) for p in cfg.library.paths], "scan_on_start": cfg.library.scan_on_start},
+            "library": {"paths": [str(p) for p in cfg.library.paths],
+                        "missing": [str(p) for p in cfg.library.paths if not p.is_dir()],
+                        "scan_on_start": cfg.library.scan_on_start},
             "schedule": vars(cfg.schedule),
             "playout": {"backend": engine.player.name if engine else cfg.playout.backend,
                         "fullscreen": cfg.playout.fullscreen, "drift_tolerance_s": cfg.playout.drift_tolerance_s,
@@ -151,6 +155,23 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "web": vars(cfg.web),
             "storage": {"data_dir": str(cfg.data_dir), "db_bytes": db_size},
         }
+
+    @app.get("/api/folders")
+    def browse_folders(path: str | None = None):
+        """Folders on the station's computer, for picking library folders."""
+        try:
+            return folders.browse(path)
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+
+    @app.put("/api/settings")
+    def change_settings(changes: dict = Body(...)):
+        """Partial update, {section: {name: value}}. Applies at once; what's already scheduled stays."""
+        try:
+            saved_settings.update(cfg, changes)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        return settings()
 
     @app.middleware("http")
     async def fresh_dashboard(request, call_next):

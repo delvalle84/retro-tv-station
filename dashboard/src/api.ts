@@ -205,6 +205,23 @@ export interface MeetingsState {
   meetings: { conversation_id: string; started: number; memo: string | null; specials: string[] }[];
 }
 
+/** The running configuration. station, schedule and library can be changed; the rest is read-only. */
+export interface StationSettings {
+  version: string;
+  station: { name: string; channel: number; tagline: string };
+  library: { paths: string[]; missing: string[]; scan_on_start: boolean };   // missing: folders that can't be found now
+  schedule: {
+    slot_minutes: number; horizon_hours: number; program_cooldown_hours: number;
+    series_cooldown_hours: number; filler_cooldown_minutes: number;
+  };
+  playout: { backend: string; fullscreen: boolean; drift_tolerance_s: number; mpv_path: string };
+  web: { host: string; port: number };
+  storage: { data_dir: string; db_bytes: number };
+}
+/** A folder on the station's computer. path null: the list of drives and other starting places. */
+export interface FolderListing { path: string | null; parent: string | null; videos: number; folders: { name: string; path: string }[] }
+export type SettingsChange = { [S in "station" | "library" | "schedule"]?: Partial<StationSettings[S]> };
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -239,7 +256,9 @@ const qs = (params: Record<string, string | number | null | undefined>) => {
 export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
-  settings: () => request<Record<string, Record<string, unknown> | string>>("GET", "/api/settings"),
+  settings: () => request<StationSettings>("GET", "/api/settings"),
+  folders: (path: string | null) => request<FolderListing>("GET", `/api/folders${path ? qs({ path }) : ""}`),
+  saveSettings: (change: SettingsChange) => request<StationSettings>("PUT", "/api/settings", change),
 
   scan: () => request<{ summary: string; scheduled: number; errors: string[] }>("POST", "/api/library/scan"),
   regenerate: () => request<{ scheduled: number }>("POST", "/api/schedule/regenerate"),

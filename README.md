@@ -108,6 +108,16 @@ python -m station run                      # scan, schedule, play, serve the das
 The test programs show a running seconds counter. Restart the station mid-program and the counter
 picks up where the clock says it should be.
 
+Change the station's name, schedule rules and media folders on the dashboard's Settings page; no restart needed.
+Those changes are saved in `data/settings.json` and win over `config/station.toml`. Playback, network and storage
+are set only in `config/station.toml`.
+
+The channel number is branding. Your TV tunes to whatever your HDMI-to-coax converter outputs, usually 3 or 4.
+
+> **Keep the dashboard on your home network.** It has no login, so anyone who can open it can control the station.
+> Don't forward its port or expose it to the internet. To limit it to the computer it runs on, set
+> `host = "127.0.0.1"` under `[web]`; the default, `0.0.0.0`, means any device on your network can connect.
+
 ## Run it on a Raspberry Pi
 
 See [docs/PI_SETUP.md](docs/PI_SETUP.md): flash Raspberry Pi OS Lite, copy the bundle made by
@@ -116,7 +126,7 @@ boot as a systemd service and outputs straight to HDMI.
 
 ## Using your own media
 
-Point `library.paths` in `config/station.toml` at your folders. Folder names decide the kind of file:
+Set your folders on the dashboard's Settings page, or as `library.paths` in `config/station.toml`. Folder names decide the kind of file:
 
 | Folder name anywhere in the path | Treated as |
 |---|---|

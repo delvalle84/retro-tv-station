@@ -3,6 +3,7 @@ import { api, type Picture, type PictureState } from "../api";
 import { useStation } from "../station";
 import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor";
 import { Panel, Segmented } from "../ui";
+import { StationSettingsPanels } from "./StationSettings";
 
 function DisplayPanel() {
   const [p, setP] = useState<Phosphor>(getPhosphor);
@@ -126,22 +127,8 @@ function AutoStatus({ state, on }: { state: PictureState; on: boolean }) {
   return <p className={`auto-status mono small ${on ? "" : "off"}`}>{on ? "Now" : "Would apply"} — {now}{progress}</p>;
 }
 
-const LABELS: Record<string, string> = {
-  station: "Station", library: "Media library", schedule: "Scheduling rules", playout: "Playback & output",
-  web: "Network", storage: "Storage",
-};
-
-function fmt(v: unknown): string {
-  if (Array.isArray(v)) return v.join("\n") || "—";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  if (v === null || v === undefined || v === "") return "—";
-  return String(v);
-}
-
 export function SettingsPage() {
   const { act } = useStation();
-  const [settings, setSettings] = useState<Record<string, Record<string, unknown> | string> | null>(null);
-  useEffect(() => { api.settings().then(setSettings); }, []);
 
   return (
     <div className="settings-page">
@@ -152,29 +139,11 @@ export function SettingsPage() {
             && act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)}>Rebuild schedule</button>
           <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>Restart player</button>
         </div>
-        <p className="dim small">
-          The CRT picture settings below change the feed live. Everything else is read-only here: edit
-          <span className="mono"> config/station.toml</span> and restart the station.
-        </p>
       </Panel>
       <PicturePanel />
       {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
       {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
-      <div className="settings-grid">
-        {settings && Object.entries(settings).filter(([, v]) => typeof v === "object").map(([section, values], i) => (
-          <Panel key={section} num={String(i + 1).padStart(2, "0")} title={LABELS[section] ?? section}>
-            <dl className="kv">
-              {Object.entries(values as Record<string, unknown>).map(([k, v]) => (
-                <div key={k} className="kv-row">
-                  <dt>{k.replace(/_/g, " ")}</dt>
-                  <dd className="mono">{k === "db_bytes" ? `${((v as number) / 1e6).toFixed(1)} MB` : fmt(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-        ))}
-      </div>
-      {settings && <p className="dim small mono">Software version {String(settings.version)}</p>}
+      <StationSettingsPanels />
     </div>
   );
 }

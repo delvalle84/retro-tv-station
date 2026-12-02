@@ -259,6 +259,7 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 24px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.92));
 }
+.bb-why { display: none; }   /* phones only: the button that unfolds the caption */
 .bb-chyron__label { font-family: var(--bb-mono); font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(245, 242, 235, 0.55); }
 
 /* During an ad break: the commercial on air, in one quiet line above the program coming back. */
@@ -354,8 +355,16 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   .bb-hero__still { aspect-ratio: 16 / 9; }
 }
 @media (max-width: 640px) {
-  .bb-chyron { padding: 8px 14px 10px; gap: 2px; font-size: 12px; }
+  .bb-chyron { padding: 8px 16px; gap: 4px; font-size: 12px; }
   .bb-chyron__label { font-size: 9px; }
+  .bb-chyron:not(.is-open) { display: none; }
+  .bb-chyron { cursor: pointer; }
+  .bb-why {
+    display: inline-flex; align-items: center; position: absolute; right: 8px; bottom: 8px; z-index: 2;
+    height: 32px; min-height: 0; padding: 0 16px; border: 1px solid rgba(245, 242, 235, 0.25); border-radius: 999px;
+    background: rgba(0, 0, 0, 0.7); color: rgba(245, 242, 235, 0.9); box-shadow: none;
+    font-family: var(--bb-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase;
+  }
   .board { margin: 0; border-radius: 0; border-inline: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   /* Header: one row, logo · appearance · clock. */
   .bb-top { flex-wrap: nowrap; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; gap: 12px; }
@@ -389,52 +398,85 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   .bb-pill__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .bb-pill .bb-dot { position: absolute; top: 6px; left: calc(50% + 10px); width: 8px; height: 8px; }
   .toasts { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Blocks: the week strip is too narrow for names on a phone, so it shows colour only (tap a segment to open
+     it). Each block in the list stacks its text over its buttons instead of squeezing beside them. */
+  .week-seg span { display: none; }
+  .week-row { grid-template-columns: 40px 1fr; }
+  .week-day { letter-spacing: 0.08em; }
+  .week-scale, .week-note { margin-left: 48px; }
+  /* Six-hour marks and gridlines instead of three; slimmer rows. Segments lose their side padding (the
+     names are hidden) so an hour-long block is as wide as its hour and can't spill off the end. */
+  .week-scale span:nth-child(odd) { display: none; }
+  .week-track { height: 24px; background-image: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); }
+  .week-seg { padding: 0; top: 2px; bottom: 2px; border-radius: 4px; }
+  /* The panel already pads 24px, so rows add none at the sides: the colour bar lines up with the panel heading. */
+  .block-list li { display: grid; grid-template-columns: 4px minmax(0, 1fr); gap: 8px 16px; align-items: start; padding: 24px 0; }
+  .block-list li:first-child { padding-top: 0; }
+  .block-list li:last-child { padding-bottom: 0; }
+  .block-list .swatch { grid-row: span 2; width: 4px; }
+  .block-list .card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 22px; }
+  .block-list .card-title .badge { margin-left: 0; }
+  .block-list .card-title + .mono { margin-top: 8px; }
+  .block-list .row-actions { justify-content: flex-start; }
+
+  /* Library: thumbnails fit their column; titles get two lines before they cut off. */
+  /* The guide scrolls inside itself: end it just above the tab bar so its last row is reachable
+     without scrolling the page as well. --guide-top is measured by Guide.tsx. */
+  .guide { height: calc(100dvh - var(--guide-top, 304px) - 64px - env(safe-area-inset-bottom, 0px) - 17px); min-height: 320px; }
+  .mt-row .thumb { width: 100%; }
+  .mt-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-height: 1.25; }
+  .mt-title .sub { margin-top: 2px; }
+  /* Drawer forms: fields stack one per row; their own bottom margin is the spacing, so no extra row gap. */
+  .drawer .field-row { gap: 0; }
   .bb-main { padding: 16px; }
   .bb-main--onair { padding: 0; }
   .bb-time__clock { font-size: 30px; }
   .bb-time .bb-label { display: none; }   /* phones: logo, appearance and clock share one row */
   .bb-mode + .bb-time { padding-left: 0; border-left: 0; }
-  .bb-body { padding: 16px; gap: 24px; }
+  .bb-body { padding: 16px; gap: 32px; }
   /* Above the fold on a phone: the picture, live tag + times, title, and time left. The rest waits below. */
   .bb-hero { gap: 16px; }
-  .bb-hero__copy { gap: 12px; }
-  .bb-live { height: 28px; padding: 0 12px; gap: 8px; font-size: 11px; }
+  /* Spacing on the 8px grid: 16 between rows, 8 title to episode, 24 around the progress + timers group. */
+  .bb-hero__copy { gap: 16px; }
+  .bb-live { height: 32px; padding: 0 16px; gap: 8px; font-size: 11px; }
   .bb-live .bb-dot { width: 8px; height: 8px; }
   /* The block's name already leads the "Why this is on" caption, so the eyebrow keeps just tag and times. */
   .bb-hero .bb-eyebrow > .bb-label:not(.bb-hero__window):not(.bb-label--ink) { display: none; }
   .bb-hero__window { margin-left: 0; font-size: 13px; }
   .bb-hero__title { font-size: 36px; line-height: 1; }
-  .bb-hero__sub { font-size: 14px; margin-top: -4px; }
-  .bb-progress { order: 1; margin-top: 0; gap: 8px; }
+  .bb-hero .bb-hero__sub { font-size: 14px; margin-top: -8px; }   /* .bb-hero: outranks the board's p { margin: 0 } */
+  .bb-progress { order: 1; margin-top: 8px; gap: 16px; }
   .bb-progress__bar { height: 8px; }
   .bb-hero__info {
-    order: 2; font-size: 16px; cursor: pointer;
+    order: 2; margin-top: 8px; font-size: 16px; cursor: pointer;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
+  .bb-hero .bb-hero__info { margin-top: 8px; }
   .bb-hero__info.is-open { display: block; }
   .bb-readouts { margin-top: 0; }
-  .bb-readouts > div { padding: 8px 12px; }
-  .bb-readouts dt { font-size: 10px; letter-spacing: 0.1em; }
-  .bb-readouts dd { font-size: 18px; margin-top: 2px; }
-  .bb-next { margin-top: 0; padding: 0 20px 20px; gap: 20px; }
-  .bb-next > .bb-next__head { margin: 0 -20px; padding: 14px 20px; min-height: 48px; }
+  .bb-readouts > div { padding: 8px 16px; }
+  .bb-readouts dt { font-size: 10px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-readouts dd { font-size: 18px; margin-top: 4px; }
+  .bb-next { margin-top: 0; padding: 0 16px 24px; gap: 24px; }
+  .bb-next > .bb-next__head { margin: 0 -16px; padding: 16px; min-height: 48px; }
   /* Thumbnail tucked top-left beside the eyebrow and title; episode and synopsis use the full width below. */
   .bb-next__main {
-    grid-template-columns: 104px minmax(0, 1fr); gap: 6px 16px; align-items: start;
+    grid-template-columns: 104px minmax(0, 1fr); gap: 8px 16px; align-items: start;
     grid-template-areas: "still eyebrow" "still title" "sub sub" "info info";
   }
   .bb-next__copy { display: contents; }
   .bb-next__still { grid-area: still; align-self: start; }
-  .bb-next__copy > .bb-eyebrow { grid-area: eyebrow; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .bb-next__copy > .bb-eyebrow { grid-area: eyebrow; flex-direction: column; align-items: flex-start; gap: 4px; }
   .bb-next__title { grid-area: title; font-size: 26px; align-self: start; }
   .bb-next__sub { grid-area: sub; margin-top: 8px; }
   .bb-next__info { grid-area: info; }
   .bb-next__still .bb-still__mark { font-size: 18px; }
-  .bb-later li { grid-template-columns: 56px minmax(0, 1fr); }
-  .bb-later__title small { margin-left: 6px; font-family: var(--bb-mono); font-size: 12px; font-weight: 500; color: var(--bb-muted); }
-.bb-later__block { display: none; }
+  .bb-later li { grid-template-columns: 56px minmax(0, 1fr); padding: 16px 0; }
+  .bb-later__title small { margin-left: 8px; font-family: var(--bb-mono); font-size: 12px; font-weight: 500; color: var(--bb-muted); }
+  .bb-later__block { display: none; }
   .bb-day, .bb-station { margin-top: 0; }
-  .bb-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .bb-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board *, .board *::before { transition: none !important; animation: none !important; }

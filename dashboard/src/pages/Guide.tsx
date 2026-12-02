@@ -51,6 +51,18 @@ export function GuidePage() {
 
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
+  // Where the grid starts on the page, so phone CSS can size it to end just above the bottom tab bar.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => el.style.setProperty("--guide-top", `${el.getBoundingClientRect().top + window.scrollY}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [!!guide]);
+
   const scrollToNow = useCallback((smooth = true) => {
     const el = scroller.current;
     if (!el) return;

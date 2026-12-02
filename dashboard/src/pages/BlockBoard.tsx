@@ -57,13 +57,19 @@ function useAir(): Air {
   if (e.backend !== "simulate" && !e.player_alive) return "off";
   return "live";
 }
+/** The logo's two halves: the name without its trailing number, and the channel. */
+function useBrand(): [string, string] {
+  const { status } = useStation();
+  return [(status?.station.name ?? "UHF 13").replace(/\s*\d+\s*$/, "") || "UHF", pad(status?.station.channel ?? 13)];
+}
 function Still({ mediaId, label, className = "" }: { mediaId: number | null; label: string; className?: string }) {
+  const [brand, number] = useBrand();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [mediaId]);
   if (mediaId == null || failed) {
     return (
       <div className={`bb-still bb-still--empty ${className}`} aria-hidden="true">
-        <span className="bb-still__mark">UHF<b>13</b></span>
+        <span className="bb-still__mark">{brand}<b>{number}</b></span>
         {label && <span className="bb-still__label">{label}</span>}
       </div>
     );
@@ -111,6 +117,7 @@ export function BlockBoard() {
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [recent, setRecent] = useState<Entry[]>([]);
   const [fullInfo, setFullInfo] = useState(false);   // phones show 3 lines of the synopsis until tapped
+  const [showWhy, setShowWhy] = useState(false);     // phones keep "Why this is on" folded away until asked   // phones show 3 lines of the synopsis until tapped
   const name = status?.station.name ?? "UHF 13";
   const on = status?.on_air ?? null;
   const next = status?.next_program ?? null;
@@ -158,7 +165,15 @@ export function BlockBoard() {
               <span className="bb-crt__fx" aria-hidden="true" />
               {/* Why it's on, as a station lower-third over the picture (in the letterbox bar for widescreen). */}
               {featured?.reason && (
-                <p className="bb-chyron"><span className="bb-chyron__label">Why this is on</span>{featured.reason}</p>
+                <>
+                  <p className={`bb-chyron ${showWhy ? "is-open" : ""}`} onClick={() => setShowWhy(false)}>
+                    <span className="bb-chyron__label">Why this is on</span>{featured.reason}
+                  </p>
+                  {!showWhy && (
+                    <button type="button" className="bb-why" onClick={() => setShowWhy(true)}
+                            aria-label="Why this is on">Why?</button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -357,7 +372,7 @@ export function BoardShell({ route, routes, icons, children }: {
   const air = useAir();
   const now = useTick(1000);
   const name = status?.station.name ?? "UHF 13";
-  const channel = status?.station.channel ?? 13;
+  const [brand, number] = useBrand();
   const on = status?.on_air ?? null;
   const label = routes.find((r) => r.id === route)?.label ?? "";
 
@@ -369,7 +384,7 @@ export function BoardShell({ route, routes, icons, children }: {
     <div className="board">
       <header className="bb-top">
         <a className="bb-logo" href="#/onair" aria-label={`${name}, On Air`}>
-          <span>{name.replace(/\s*\d+\s*$/, "") || "UHF"}</span><b>{pad(channel)}</b>
+          <span>{brand}</span><b>{number}</b>
         </a>
         <nav className="bb-nav" aria-label="Sections">
           {routes.map((r) => (

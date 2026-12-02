@@ -10,6 +10,8 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
+from station import settings
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "station.toml"
 
@@ -95,7 +97,7 @@ class Config:
         return self.data_dir / "thumbs"
 
 
-def _resolve(p: str | Path) -> Path:
+def resolve_path(p: str | Path) -> Path:
     path = Path(p).expanduser()
     return path if path.is_absolute() else (PROJECT_ROOT / path)
 
@@ -125,13 +127,14 @@ def load_config(path: Path | None = None) -> Config:
         playout=_section(PlayoutConfig, raw.get("playout", {}), "playout"),
         web=_section(WebConfig, raw.get("web", {}), "web"),
         director=_section(DirectorConfig, raw.get("director", {}), "director"),
-        data_dir=_resolve(raw.get("data_dir", "data")),
+        data_dir=resolve_path(raw.get("data_dir", "data")),
     )
-    cfg.library.paths = [_resolve(p) for p in cfg.library.paths]
+    cfg.library.paths = [resolve_path(p) for p in cfg.library.paths]
     if cfg.playout.standby_image:
-        cfg.playout.standby_image = str(_resolve(cfg.playout.standby_image))
+        cfg.playout.standby_image = str(resolve_path(cfg.playout.standby_image))
     if cfg.playout.backend not in ("mpv", "simulate"):
         raise ValueError(f"playout.backend must be 'mpv' or 'simulate', not {cfg.playout.backend!r}")
     if (24 * 60) % cfg.schedule.slot_minutes:
         raise ValueError("schedule.slot_minutes must divide evenly into 24 hours")
+    settings.load_into(cfg)   # changes made on the dashboard's Settings page win over the file
     return cfg
