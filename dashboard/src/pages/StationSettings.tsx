@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { api, type FolderListing, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
-import { JellyfinCard } from "./Jellyfin";
+import { JellyfinRow } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
 type Section = "station" | "schedule" | "library";
@@ -219,7 +219,11 @@ function SettingsCard({ title, rows, onEdit, children }: {
 }
 
 /** Read-only: what's set in config/station.toml, in words where the raw value is cryptic. */
-function SystemInfo({ settings: { playout, web, storage, version } }: { settings: StationSettings }) {
+export function SystemInfo() {
+  const [settings, setSettings] = useState<StationSettings | null>(null);
+  useEffect(() => { api.settings().then(setSettings, () => undefined); }, []);   // the cards below report a failure
+  if (!settings) return null;
+  const { playout, web, storage, version } = settings;
   const access = web.host === "0.0.0.0" || web.host === "::" ? "Any device on your network"
     : web.host === "127.0.0.1" || web.host === "localhost" ? "This computer only" : web.host;
   const rows: [string, string][] = [
@@ -237,8 +241,8 @@ function SystemInfo({ settings: { playout, web, storage, version } }: { settings
     <details className="system-info panel">
       <summary>System info</summary>
       <div className="panel-body">
-        <dl className="kv">
-          {rows.map(([k, v]) => <div key={k} className="kv-row"><dt>{k}</dt><dd className="mono">{v}</dd></div>)}
+        <dl className="system-grid">
+          {rows.map(([k, v]) => <div key={k}><dt className="setting-label">{k}</dt><dd className="setting-value">{v}</dd></div>)}
         </dl>
         <p className="dim small">To change these, edit <span className="mono">config/station.toml</span> and restart the station.</p>
       </div>
@@ -294,6 +298,7 @@ export function StationSettingsPanels() {
           { name: "paths", label: "Folders", value: library.paths.join("\n") },
           { name: "scan_on_start", label: "Look for new files at startup", value: library.scan_on_start ? "On" : "Off" },
         ]}>
+          <JellyfinRow />
           {rescan && (
             <div className="setting-next">
               <p className="small">Saved. Rescan to pick up the folder changes.</p>
@@ -303,9 +308,7 @@ export function StationSettingsPanels() {
             </div>
           )}
         </SettingsCard>
-        <JellyfinCard />
       </div>
-      <SystemInfo settings={settings} />
       {Editor && <Editor settings={settings} focus={editing.focus} onClose={close} onSaved={saved} />}
     </>
   );

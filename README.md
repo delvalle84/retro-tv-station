@@ -146,7 +146,7 @@ without changing anything. Review it, then run `apply rename-plan.csv`, which wr
 
 If your movies and shows are already in [Jellyfin](https://jellyfin.org), the station can play them from there over your
 network instead of from its own drive. In Jellyfin, open Dashboard, then API Keys, and add one. Then on the station's
-Settings page choose **Jellyfin > Connect**, enter the server's address and the key, and tick the libraries to use.
+Settings page click **Jellyfin** in the Media library card, enter the server's address and the key, and tick the libraries to use.
 
 - Titles, years, episode numbers, descriptions and genres come from Jellyfin. Changes there arrive within 6 hours, or at once
   with **Rescan library**. Anything you edit on the station stays as you left it.

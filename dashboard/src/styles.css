@@ -711,7 +711,18 @@ button.mg-card:hover { background: transparent; color: var(--cream); }
 /* ---------- Settings ---------- */
 
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(344px, 1fr)); gap: var(--gutter); }
-.settings-grid { align-items: start; }
+/* Three equal cards in a row; on a narrower screen two, with the library card across the full width below. */
+@media (min-width: 641px) {
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-grid > :last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1080px) {
+  .settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .settings-grid > :last-child { grid-column: auto; }
+}
+.system-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: var(--s16) var(--s24); margin: 0 0 var(--s16); }
+.system-grid dd { margin: var(--s4) 0 0; }
+.system-info .panel-body > p { margin: 0; }
 /* A setting row is a full-width button: label over value, reaching the panel's edges so the hover fills it. */
 .setting-rows { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--s8)); }
 button.setting-row {

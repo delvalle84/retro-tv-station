@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type JellyfinLibrary, type JellyfinState } from "../api";
 import { useStation } from "../station";
-import { Drawer, Field, Panel } from "../ui";
+import { Drawer, Field } from "../ui";
 
-export function JellyfinCard() {
+/** The Jellyfin row of the Media library card, with its drawer. */
+export function JellyfinRow() {
   const { act } = useStation();
   const [state, setState] = useState<JellyfinState | null>(null);
   const [open, setOpen] = useState(false);
@@ -21,27 +22,19 @@ export function JellyfinCard() {
 
   return (
     <>
-      <Panel title="Jellyfin" aside={<button type="button" className="small" aria-label={state.connected ? "Edit Jellyfin" : "Connect Jellyfin"}
-                                             onClick={() => setOpen(true)}>{state.connected ? "Edit" : "Connect"}</button>}>
-        {state.connected ? (
-          <div className="setting-rows">
-            <button type="button" className="setting-row" onClick={() => setOpen(true)}>
-              <span className="setting-label">Server</span>
-              <span className="setting-value">{state.server_name}</span>
-              {state.error && <span className="folder-error small">{state.error} Its programs stay on the schedule; local files fill in until it's back.</span>}
-            </button>
-            <button type="button" className="setting-row" onClick={() => setOpen(true)}>
-              <span className="setting-label">Libraries</span>
-              <span className="setting-value">{state.libraries.map((l) => l.name).join(", ") || "None chosen yet"}</span>
-            </button>
-            <button type="button" className="setting-row" onClick={() => setOpen(true)}>
-              <span className="setting-label">Titles available</span>
-              <span className="setting-value">{state.titles.toLocaleString()}</span>
-            </button>
-          </div>
-        ) : (
-          <p className="dim small">Already have a Jellyfin server? The station can play its movies and episodes over your network, with nothing to copy.</p>
-        )}
+      <div className="setting-rows">
+        <button type="button" className="setting-row" onClick={() => setOpen(true)}>
+          <span className="setting-label">Jellyfin</span>
+          {state.connected ? (
+            <span className="setting-value">
+              {state.server_name}: {state.libraries.length ? `${state.libraries.map((l) => l.name).join(", ")} (${state.titles.toLocaleString()} titles)` : "no libraries chosen yet"}
+            </span>
+          ) : <span className="setting-value">Not connected</span>}
+          {state.connected && state.error && (
+            <span className="folder-error small">{state.error} Its programs stay on the schedule; local files fill in until it's back.</span>
+          )}
+        </button>
+      </div>
         {rebuild && state.connected && (
           <div className="setting-next">
             <p className="small">Saved. Rebuild the schedule to start using the change now.</p>
@@ -51,7 +44,6 @@ export function JellyfinCard() {
             }}>Rebuild schedule now</button>
           </div>
         )}
-      </Panel>
       {open && <JellyfinDrawer state={state} onState={setState} onClose={close}
                                onSaved={() => { setRebuild(true); close(); }} />}
     </>
@@ -86,6 +78,7 @@ function Connect({ url: current, onConnected, onClose }: { url: string; onConnec
             footer={<button type="submit" form="jellyfin-form" className="primary" disabled={busy || !url.trim() || !key.trim()}>
               {busy ? "Connecting…" : "Connect"}</button>}>
       <form id="jellyfin-form" onSubmit={submit}>
+        <p className="dim small">Already have a Jellyfin server? The station can play its movies and episodes over your network, with nothing to copy.</p>
         <Field label="Server address" hint="What you open in a browser to use Jellyfin. If it runs on another computer, use that computer's address, not localhost.">
           <input value={url} required placeholder="192.168.1.20:8096" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                  onChange={(e) => setUrl(e.target.value)} />

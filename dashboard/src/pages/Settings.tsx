@@ -3,7 +3,7 @@ import { api, type Picture, type PictureState } from "../api";
 import { useStation } from "../station";
 import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor";
 import { Panel, Segmented } from "../ui";
-import { StationSettingsPanels } from "./StationSettings";
+import { StationSettingsPanels, SystemInfo } from "./StationSettings";
 
 function DisplayPanel() {
   const [p, setP] = useState<Phosphor>(getPhosphor);
@@ -132,6 +132,7 @@ export function SettingsPage() {
 
   return (
     <div className="settings-page">
+      <SystemInfo />
       <Panel num="00" title="Station actions">
         <div className="controls">
           <button type="button" onClick={() => act("Library scan", api.scan, (r) => r.summary)}>Rescan library</button>

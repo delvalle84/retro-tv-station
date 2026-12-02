@@ -441,9 +441,12 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   .bb-hero__copy { gap: 16px; }
   .bb-live { height: 32px; padding: 0 16px; gap: 8px; font-size: 11px; }
   .bb-live .bb-dot { width: 8px; height: 8px; }
-  /* The block's name already leads the "Why this is on" caption, so the eyebrow keeps just tag and times. */
-  .bb-hero .bb-eyebrow > .bb-label:not(.bb-hero__window):not(.bb-label--ink) { display: none; }
-  .bb-hero__window { margin-left: 0; font-size: 13px; }
+  /* As on desktop, the block name sits beside the live tag; the times are left out (the bar and timers cover them).
+     During a break "Back at 20:30" takes its place. A long name is cut short rather than wrapping. */
+  .bb-hero .bb-eyebrow { flex-wrap: nowrap; }
+  .bb-hero .bb-live { flex: none; }
+  .bb-hero .bb-eyebrow > .bb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bb-hero .bb-hero__window, .bb-hero .bb-label--ink ~ .bb-label { display: none; }
   .bb-hero__title { font-size: 36px; line-height: 1; }
   .bb-hero .bb-hero__sub { font-size: 14px; margin-top: -8px; }   /* .bb-hero: outranks the board's p { margin: 0 } */
   .bb-progress { order: 1; margin-top: 8px; gap: 16px; }
