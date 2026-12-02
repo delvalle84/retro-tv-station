@@ -435,9 +435,9 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   .bb-time .bb-label { display: none; }   /* phones: logo, appearance and clock share one row */
   .bb-mode + .bb-time { padding-left: 0; border-left: 0; }
   .bb-body { padding: 16px; gap: 32px; }
-  /* Above the fold on a phone: the picture, live tag + times, title, and time left. The rest waits below. */
+  /* Above the fold on a phone: the picture, live tag, title, a short description, and time left. */
   .bb-hero { gap: 16px; }
-  /* Spacing on the 8px grid: 16 between rows, 8 title to episode, 24 around the progress + timers group. */
+  /* Spacing on the 8px grid: 16 between rows, 8 title to episode, 24 above the progress bar. */
   .bb-hero__copy { gap: 16px; }
   .bb-live { height: 32px; padding: 0 16px; gap: 8px; font-size: 11px; }
   .bb-live .bb-dot { width: 8px; height: 8px; }
@@ -449,13 +449,12 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
   .bb-hero .bb-hero__window, .bb-hero .bb-label--ink ~ .bb-label { display: none; }
   .bb-hero__title { font-size: 36px; line-height: 1; }
   .bb-hero .bb-hero__sub { font-size: 14px; margin-top: -8px; }   /* .bb-hero: outranks the board's p { margin: 0 } */
-  .bb-progress { order: 1; margin-top: 8px; gap: 16px; }
+  .bb-progress { margin-top: 8px; gap: 16px; }
   .bb-progress__bar { height: 8px; }
   .bb-hero__info {
-    order: 2; margin-top: 8px; font-size: 16px; cursor: pointer;
+    font-size: 16px; cursor: pointer;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
-  .bb-hero .bb-hero__info { margin-top: 8px; }
   .bb-hero__info.is-open { display: block; }
   .bb-readouts { margin-top: 0; }
   .bb-readouts > div { padding: 8px 16px; }

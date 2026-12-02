@@ -741,6 +741,10 @@ button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .folder-paths li > span { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
 .folder-paths button { flex: none; }
 .folder-error { color: var(--orange); }
+.drawer-section { margin-top: var(--s24); padding-top: var(--s24); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s16); outline: 0; }
+.drawer-section > :is(h3, p, .field, .controls) { margin: 0; }
+.drawer-section h3 { font-size: 18px; color: var(--cream); }
+.drawer-section .mono { overflow-wrap: anywhere; }
 .check-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .check-list li + li { border-top: 1px solid var(--line); }
 .check-list label { display: flex; align-items: center; gap: var(--s16); min-height: 48px; padding: var(--s8) var(--s16); cursor: pointer; }

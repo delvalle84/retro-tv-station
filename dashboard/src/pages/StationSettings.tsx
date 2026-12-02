@@ -2,10 +2,10 @@
 // Cards show the current values; clicking one opens its form in the drawer, as on Blocks and Library.
 // Playback, network and storage are shown but stay in config/station.toml (see station/settings.py).
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, type FolderListing, type SettingsChange, type StationSettings } from "../api";
+import { api, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
-import { JellyfinRow } from "./Jellyfin";
+import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
 type Section = "station" | "schedule" | "library";
@@ -27,20 +27,24 @@ const RULES: { key: RuleKey; label: string; unit: string; min: number; max: numb
 interface EditorProps { settings: StationSettings; focus: string | null; onClose: () => void; onSaved: (s: StationSettings) => void }
 
 /** Drawer around one section's form. Saving sends only what changed, then closes; a refused value keeps it open. */
-function SettingsDrawer({ title, focus, change, onClose, onSaved, children }: {
-  title: string; change: SettingsChange; children: ReactNode;
-} & Omit<EditorProps, "settings">) {
+function SettingsDrawer({ title, focus, change, also, settings, onClose, onSaved, children }: {
+  title: string; change: SettingsChange; children: ReactNode; also?: { dirty: boolean; save: () => Promise<boolean> };
+} & EditorProps) {
   const { act } = useStation();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // Land on the setting that was clicked.
-  useEffect(() => { if (focus) form.current?.querySelector<HTMLElement>(`[name="${focus}"]`)?.focus(); }, [focus]);
-  const dirty = Object.values(change).some((fields) => Object.keys(fields ?? {}).length > 0);
+  useEffect(() => {
+    if (focus) form.current?.querySelector<HTMLElement>(`[name="${focus}"], [data-setting="${focus}"]`)?.focus();
+  }, [focus]);
+  const changed = Object.values(change).some((fields) => Object.keys(fields ?? {}).length > 0);
+  const dirty = changed || !!also?.dirty;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!dirty || busy) return;
     setBusy(true);
-    const s = await act(title, () => api.saveSettings(change), () => "saved");
+    const ok = !also?.dirty || await also.save();
+    const s = !ok ? undefined : changed ? await act(title, () => api.saveSettings(change), () => "saved") : settings;
     setBusy(false);
     if (s) onSaved(s);
   };
@@ -52,7 +56,8 @@ function SettingsDrawer({ title, focus, change, onClose, onSaved, children }: {
   );
 }
 
-function StationEditor({ settings: { station }, ...drawer }: EditorProps) {
+function StationEditor({ settings, ...drawer }: EditorProps) {
+  const { station } = settings;
   const [name, setName] = useState(station.name);
   const [channel, setChannel] = useState(String(station.channel));
   const [tagline, setTagline] = useState(station.tagline);
@@ -62,7 +67,7 @@ function StationEditor({ settings: { station }, ...drawer }: EditorProps) {
     ...(tagline !== station.tagline ? { tagline } : {}),
   } };
   return (
-    <SettingsDrawer title="Station" change={change} {...drawer}>
+    <SettingsDrawer title="Station" change={change} settings={settings} {...drawer}>
       <Field label="Name"><input name="name" value={name} required maxLength={24} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Channel number (branding)"
              hint="Shown in the logo and on the stand-by card. It doesn't tune anything: your TV tunes to whatever your converter outputs, usually 3 or 4.">
@@ -74,7 +79,8 @@ function StationEditor({ settings: { station }, ...drawer }: EditorProps) {
   );
 }
 
-function ScheduleEditor({ settings: { schedule }, ...drawer }: EditorProps) {
+function ScheduleEditor({ settings, ...drawer }: EditorProps) {
+  const { schedule } = settings;
   const keys = Object.keys(schedule) as (keyof typeof schedule)[];
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(keys.map((k) => [k, String(schedule[k])])) as Record<keyof typeof schedule, string>);
@@ -83,7 +89,7 @@ function ScheduleEditor({ settings: { schedule }, ...drawer }: EditorProps) {
   // A value set by hand in station.toml may not be one of the usual choices.
   const slots = SLOTS.includes(schedule.slot_minutes) ? SLOTS : [...SLOTS, schedule.slot_minutes].sort((a, b) => a - b);
   return (
-    <SettingsDrawer title="Schedule rules" change={change} {...drawer}>
+    <SettingsDrawer title="Schedule rules" change={change} settings={settings} {...drawer}>
       <Field label="Start programs every" hint="Programs start on these marks; ads and station IDs fill the time in between.">
         <select name="slot_minutes" value={draft.slot_minutes} onChange={(e) => setDraft({ ...draft, slot_minutes: e.target.value })}>
           {slots.map((m) => <option key={m} value={m}>{m === 60 ? "Hour" : `${m} minutes`}</option>)}
@@ -151,10 +157,26 @@ function FolderPicker({ taken, onPick, onCancel }: { taken: string[]; onPick: (p
   );
 }
 
-function LibraryEditor({ settings: { library }, ...drawer }: EditorProps) {
+/** Everything programs come from: folders on the station, and Jellyfin. One Save covers both. */
+function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...drawer }: EditorProps & {
+  jellyfin: JellyfinState | null; onJellyfin: (s: JellyfinState) => void; onJellyfinSaved: () => void;
+}) {
+  const { act } = useStation();
+  const { library } = settings;
   const [paths, setPaths] = useState(library.paths);
   const [scan, setScan] = useState(library.scan_on_start);
   const [picking, setPicking] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [chosen, setChosen] = useState<string[] | null>(null);   // Jellyfin libraries, once touched
+  const saved = jellyfin?.connected ? jellyfin.libraries.map((l) => l.id) : [];
+  const jellyfinChange = {
+    dirty: jellyfin?.connected === true && chosen !== null && (chosen.length !== saved.length || chosen.some((id) => !saved.includes(id))),
+    save: async () => {
+      const r = await act("Jellyfin", () => api.setJellyfinLibraries(chosen ?? []), (x) => x.summary);
+      if (r) { onJellyfin(r.state); setChosen(null); onJellyfinSaved(); }
+      return !!r;
+    },
+  };
   const change = { library: {
     ...(paths.join("\n") !== library.paths.join("\n") ? { paths } : {}),
     ...(scan !== library.scan_on_start ? { scan_on_start: scan } : {}),
@@ -166,8 +188,12 @@ function LibraryEditor({ settings: { library }, ...drawer }: EditorProps) {
       </Drawer>
     );
   }
+  if (connecting) {
+    return <ConnectJellyfin url={jellyfin?.connected ? jellyfin.url : ""} onClose={() => setConnecting(false)}
+                            onConnected={(s) => { onJellyfin(s); setChosen(null); setConnecting(false); }} />;
+  }
   return (
-    <SettingsDrawer title="Media library" change={change} {...drawer}>
+    <SettingsDrawer title="Media library" change={change} also={jellyfinChange} settings={settings} {...drawer}>
       <div className="field">
         <span className="label">Folders</span>
         <ul className="folder-paths">
@@ -192,17 +218,17 @@ function LibraryEditor({ settings: { library }, ...drawer }: EditorProps) {
                         options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
                         onChange={(v) => setScan(v === "on")} /></div>
       </div>
+      <JellyfinSection state={jellyfin} chosen={chosen} onChoose={setChosen} onConnect={() => setConnecting(true)}
+                       onState={(s) => { onJellyfin(s); setChosen(null); }} />
     </SettingsDrawer>
   );
 }
-
-const EDITORS = { station: StationEditor, schedule: ScheduleEditor, library: LibraryEditor };
 
 /* ---------- Cards ---------- */
 
 /** Current values of one section. Each row opens the drawer on that setting. */
 function SettingsCard({ title, rows, onEdit, children }: {
-  title: string; rows: { name: string; label: string; value: string }[]; onEdit: (focus: string | null) => void; children?: ReactNode;
+  title: string; rows: { name: string; label: string; value: string; problem?: string | null }[]; onEdit: (focus: string | null) => void; children?: ReactNode;
 }) {
   return (
     <Panel title={title} aside={<button type="button" className="small" aria-label={`Edit ${title}`} onClick={() => onEdit(null)}>Edit</button>}>
@@ -210,6 +236,7 @@ function SettingsCard({ title, rows, onEdit, children }: {
         {rows.map((r) => (
           <button key={r.name} type="button" className="setting-row" onClick={() => onEdit(r.name)}>
             <span className="setting-label">{r.label}</span><span className="setting-value">{r.value}</span>
+            {r.problem && <span className="folder-error small">{r.problem}</span>}
           </button>
         ))}
       </div>
@@ -258,6 +285,8 @@ export function StationSettingsPanels() {
   // Saved changes that only show once the schedule is rebuilt or the library rescanned.
   const [rebuild, setRebuild] = useState(false);
   const [rescan, setRescan] = useState(false);
+  const [jellyfin, setJellyfin] = useJellyfin();
+  const [jellyfinSaved, setJellyfinSaved] = useState(false);
   useEffect(() => { api.settings().then(setSettings, () => setError(true)); }, []);
   const close = useCallback(() => setEditing(null), []);
   if (error) return <p className="dim">Couldn't load the station settings. Reload the page to try again.</p>;
@@ -271,7 +300,11 @@ export function StationSettingsPanels() {
     setSettings(s);
     close();
   };
-  const Editor = editing && EDITORS[editing.section];
+  const rebuildNow = async () => {
+    if (!confirm("Rebuild every program after the one on air now? Manual overrides are kept.")) return;
+    if (await act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)) { setRebuild(false); setJellyfinSaved(false); }
+  };
+  const editor = editing && { settings, focus: editing.focus, onClose: close, onSaved: saved };
   return (
     <>
       <div className="settings-grid">
@@ -287,18 +320,22 @@ export function StationSettingsPanels() {
           {rebuild && (
             <div className="setting-next">
               <p className="small">Saved. Programs already scheduled still follow the old rules.</p>
-              <button type="button" className="attention" onClick={async () => {
-                if (!confirm("Rebuild every program after the one on air now? Manual overrides are kept.")) return;
-                if (await act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)) setRebuild(false);
-              }}>Rebuild schedule now</button>
+              <button type="button" className="attention" onClick={rebuildNow}>Rebuild schedule now</button>
             </div>
           )}
         </SettingsCard>
         <SettingsCard title="Media library" onEdit={edit("library")} rows={[
           { name: "paths", label: "Folders", value: library.paths.join("\n") },
           { name: "scan_on_start", label: "Look for new files at startup", value: library.scan_on_start ? "On" : "Off" },
+          { name: "jellyfin", label: "Jellyfin", value: jellyfinSummary(jellyfin),
+            problem: jellyfin?.connected && jellyfin.error ? `${jellyfin.error} Its programs stay on the schedule; local files fill in until it's back.` : null },
         ]}>
-          <JellyfinRow />
+          {jellyfinSaved && jellyfin?.connected && (
+            <div className="setting-next">
+              <p className="small">Saved. Rebuild the schedule to start using the Jellyfin change now.</p>
+              <button type="button" className="attention" onClick={rebuildNow}>Rebuild schedule now</button>
+            </div>
+          )}
           {rescan && (
             <div className="setting-next">
               <p className="small">Saved. Rescan to pick up the folder changes.</p>
@@ -309,7 +346,11 @@ export function StationSettingsPanels() {
           )}
         </SettingsCard>
       </div>
-      {Editor && <Editor settings={settings} focus={editing.focus} onClose={close} onSaved={saved} />}
+      {editor && editing.section === "station" && <StationEditor {...editor} />}
+      {editor && editing.section === "schedule" && <ScheduleEditor {...editor} />}
+      {editor && editing.section === "library" && (
+        <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => setJellyfinSaved(true)} />
+      )}
     </>
   );
 }
