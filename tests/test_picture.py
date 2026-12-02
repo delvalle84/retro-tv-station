@@ -3,9 +3,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from station import db
+from station.config import Config
 from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.playout.player import SimulatedPlayer
+from station.scheduling import timeline
 
 
 class PictureTest(unittest.TestCase):
@@ -54,6 +57,79 @@ class PictureTest(unittest.TestCase):
         self.assertEqual(self.engine.player.picture["contrast"], 5)
 
 
+class FillAndVolumeTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cfg = Config(data_dir=Path(tmp.name))
+        db.init_db(self.cfg.db_path)
+        self.conn = db.connect(self.cfg.db_path)
+        self.addCleanup(self.conn.close)
+        self.conn.execute("INSERT INTO series (id, title) VALUES (1, 'The Show')")
+        for mid, title, sid in ((1, "Film", None), (2, "Show E1", 1), (3, "Show E2", 1)):
+            self.conn.execute("INSERT INTO media (id, path, root, title, kind, duration_s, series_id, added_at, last_seen_at) "
+                              "VALUES (?, ?, '/r', ?, 'program', 600, ?, 0, 0)", (mid, f"/r/{mid}.mkv", title, sid))
+            self.conn.execute("INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, batch_id) VALUES (?, ?, ?, 'program', 't')",
+                              (mid * 1000, mid * 1000 + 600, mid))
+        self.conn.commit()
+        self.engine = PlayoutEngine(self.cfg, SimulatedPlayer())
+        self.engine._player_ready = True
+
+    def air(self, mid):
+        self.engine._set_picture_entry(timeline.entry_at(self.conn, mid * 1000 + 1))
+        return self.engine.player.picture["panscan"]
+
+    def test_settings_snap_to_the_choices(self):
+        self.assertEqual(picture.clean({"fill": 0.6, "leveller": 5}), {"fill": 0.5, "leveller": 2})
+        self.assertEqual((picture.DEFAULTS["fill"], picture.DEFAULTS["leveller"]), (0.0, 0))
+
+    def test_station_setting_applies_without_auto_but_not_to_the_test_card(self):
+        self.engine.set_picture({"fill": 1})
+        self.assertEqual(self.air(1), 1.0)
+        self.engine._set_picture_entry(None)
+        self.assertEqual(self.engine.player.picture["panscan"], 0.0)
+
+    def test_choice_for_a_film_applies_now_and_next_time(self):
+        self.air(1)
+        self.engine.set_program_fill(1)
+        self.assertEqual(self.engine.player.picture["panscan"], 1)
+        self.assertEqual(self.engine.program_fill(), {"title": "Film", "series": False, "fill": 1.0})
+        self.assertEqual((self.air(2), self.air(1)), (0.0, 1.0))
+        self.engine.set_picture({"fill": 0.5})
+        self.assertEqual((self.air(2), self.air(1)), (0.5, 1.0))
+        self.engine.set_program_fill(None)
+        self.assertEqual(self.air(1), 0.5)
+
+    def test_choice_for_a_show_covers_every_episode(self):
+        self.air(2)
+        self.engine.set_program_fill(0.5)
+        self.assertEqual((self.air(3), self.air(1)), (0.5, 0.0))
+        self.conn.execute("UPDATE media SET fill_screen = 1 WHERE id = 3")   # one episode set in the library
+        self.conn.commit()
+        self.assertEqual((self.air(3), self.air(2)), (1.0, 0.5))
+        self.air(3)
+        self.engine.set_program_fill(0)                                      # "every episode" includes this one
+        self.assertEqual((self.air(3), self.air(2)), (0.0, 0.0))
+
+    def test_nothing_on_air(self):
+        with self.assertRaises(ValueError):
+            self.engine.set_program_fill(1)
+
+    def test_mpv_swaps_the_audio_filter_only_on_change(self):
+        from station.playout import mpv
+        player = mpv.MpvPlayer.__new__(mpv.MpvPlayer)
+        player._white_limit, player._leveller = 100, 0
+        sent = []
+        player.command = lambda *args: sent.append(args) or {"error": "success"}
+        on = picture.mpv_properties(picture.DEFAULTS | {"leveller": 1, "fill": 0.5})
+        player.apply_picture(on)
+        player.apply_picture(on)
+        player.apply_picture(picture.mpv_properties(picture.DEFAULTS))
+        self.assertEqual([a[2] for a in sent if a[0] == "af"], [picture.LEVELLERS[1], ""])
+        self.assertIn(("set_property", "panscan", 0.5), sent)
+        self.assertFalse(any(a[1] == "leveller" for a in sent))
+
+
 class WhiteLimitTest(unittest.TestCase):
     def test_off_by_default_and_clamped(self):
         self.assertEqual(picture.DEFAULTS["white_limit"], 100)
@@ -63,7 +139,7 @@ class WhiteLimitTest(unittest.TestCase):
     def test_mpv_loads_the_shader_only_when_the_level_changes(self):
         from station.playout import mpv
         player = mpv.MpvPlayer.__new__(mpv.MpvPlayer)
-        player._white_limit = 100
+        player._white_limit, player._leveller = 100, 0
         sent = []
         player.command = lambda *args: sent.append(args) or {"error": "success"}
         props = picture.mpv_properties(picture.DEFAULTS | {"white_limit": 90})

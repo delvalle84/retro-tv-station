@@ -135,12 +135,24 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
                 f"AND {LOCAL}").fetchone()
         return {"settings": settings, "defaults": picture.DEFAULTS, "live": engine is not None,
                 "auto_now": engine.picture_auto_now() if engine else None,
+                "program": engine.program_fill() if engine else None,
                 "measured": {"done": done, "total": total}}
 
     @app.get("/api/picture")
     def get_picture():
         """CRT picture adjustments; changes apply live to the feed."""
         return picture_state(engine.picture_settings() if engine else picture.load(cfg.data_dir / "picture.json"))
+
+    @app.put("/api/picture/program")
+    def put_program_fill(fill: float | None = Body(None, embed=True, ge=0, le=1)):
+        """How the program on air fits the screen, remembered for it (or its whole series). null = the station's setting."""
+        if engine is None:
+            raise HTTPException(status_code=409, detail="The station isn't running")
+        try:
+            engine.set_program_fill(fill)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        return picture_state(engine.picture_settings())
 
     @app.put("/api/picture")
     def put_picture(body: dict = Body(...)):

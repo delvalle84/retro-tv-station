@@ -38,6 +38,8 @@ export interface Picture {
   brightness: number;
   gamma: number;
   white_limit: number;   // % of full white; 100 = off
+  fill: number;          // widescreen: 0 = whole picture with bars, 1 = fills the screen
+  leveller: number;      // volume: 0 = off, 1 = normal, 2 = loud
 }
 
 /** The automatic correction for the program on air. */
@@ -49,6 +51,7 @@ export interface PictureState {
   settings: Picture; defaults: Picture; live: boolean;
   auto_now: AutoNow | null;
   measured: { done: number; total: number };
+  program: { title: string; series: boolean; fill: number | null } | null;   // on air now; fill null = the station's
 }
 
 export interface EngineState {
@@ -105,6 +108,7 @@ export interface Media {
   audio_codec: string | null;
   probe_error: string | null;
   user_edited: boolean;
+  fill_screen: number | null;
   added_at: number;
   last_aired: number | null;
   airings: number;
@@ -114,6 +118,7 @@ export interface Media {
 }
 
 export interface MediaPatch {
+  fill_screen?: number | null;
   title?: string;
   kind?: Kind;
   year?: number | null;
@@ -283,6 +288,7 @@ export const api = {
   regenerate: () => request<{ scheduled: number }>("POST", "/api/schedule/regenerate"),
   restartPlayer: () => request<{ ok: true }>("POST", "/api/playout/restart"),
   picture: () => request<PictureState>("GET", "/api/picture"),
+  setProgramFill: (fill: number | null) => request<PictureState>("PUT", "/api/picture/program", { fill }),
   setPicture: (update: Partial<Picture>) => request<PictureState>("PUT", "/api/picture", update),
 
   override: (media_id: number, start_ts?: number) =>

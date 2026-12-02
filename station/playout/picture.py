@@ -1,4 +1,5 @@
-"""Picture adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma, white limit.
+"""Picture and sound adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma, white
+limit, how widescreen fits the screen, and volume levelling.
 
 All of them are mpv properties that change live while a program plays, so the dashboard can toggle
 them and the TV updates within a second. They're saved to data/picture.json and re-applied whenever
@@ -25,6 +26,21 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     # Brightest the picture may get, in % of full white; 100 = off. Highlights roll off toward it
     # (white_limit.glsl). Full white leaks into the sound on an RF hookup as a raspy buzz.
     "white_limit": (100, 70, 100),
+    # Widescreen on a 4:3 set: 0 = the whole picture with bars, 1 = fills the screen with the sides cropped,
+    # 0.5 = halfway. A title or series can have its own (media.fill_screen, series.fill_screen).
+    "fill": (0.0, 0.0, 1.0),
+    "leveller": (0, 0, 2),          # evens out the volume between programs and ads: 0 = off, 1 = normal, 2 = loud
+}
+FILLS = (0.0, 0.5, 1.0)
+
+# FFmpeg's dynaudnorm follows the level over a few seconds (f = step in ms, g = how many steps it looks across), so
+# a quiet film comes up and a blaring ad comes down without pumping. m caps the boost, so silence and film hiss
+# aren't blown up; t leaves near-silence alone. Stereo first: otherwise 5.1 is levelled before its dialogue is
+# mixed in. Tried on 40 titles from a real library; see docs/ARCHITECTURE.md.
+LEVELLERS = {
+    0: "",
+    1: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=500:g=31:p=0.71:m=6:r=0.12:t=0.01]",
+    2: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=300:g=15:p=0.71:m=15:r=0.16:t=0.005]",
 }
 SWITCHES = ("black_and_white", "auto")
 DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()}
@@ -49,7 +65,15 @@ def clean(values: dict) -> dict:
         else:
             _, lo, hi = FIELDS[k]
             out[k] = round(min(hi, max(lo, float(v))), 2)
+            if k == "fill":
+                out[k] = clean_fill(out[k])
+            elif k == "leveller":
+                out[k] = round(out[k])
     return out
+
+
+def clean_fill(v: float) -> float:
+    return min(FILLS, key=lambda f: abs(f - float(v)))
 
 
 def load(path: Path) -> dict:
@@ -110,9 +134,9 @@ def sharpen_scale(height: int | None) -> float:
     return 0.6 if height <= 720 else 0.35
 
 
-def mpv_properties(settings: dict, auto: dict | None = None) -> dict:
+def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None = None) -> dict:
     """mpv properties for the settings. With Auto on, `auto` (from auto_adjust) is added to the
-    sliders, which then act as a fine-tune for the TV itself."""
+    sliders, which then act as a fine-tune for the TV itself. `fill` is the program's own, if it has one."""
     a = auto if settings.get("auto") and auto else {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": 1.0}
     return {
         "saturation": -100 if settings["black_and_white"] else 0,
@@ -120,6 +144,8 @@ def mpv_properties(settings: dict, auto: dict | None = None) -> dict:
         "contrast": round(_clamp(settings["contrast"] + a["contrast"], -100, 100)),
         "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
         "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),
-        # Not an mpv property: the player turns it into a shader (see MpvPlayer.apply_picture).
+        "panscan": settings["fill"] if fill is None else fill,
+        # Not mpv properties: the player turns them into a shader and an audio filter (see MpvPlayer.apply_picture).
         "white_limit": round(settings["white_limit"]),
+        "leveller": settings["leveller"],
     }

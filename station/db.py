@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (
@@ -157,6 +157,12 @@ MIGRATIONS: dict[int, str] = {
     ALTER TABLE media ADD COLUMN luma_hi REAL;    -- brightest 1%
     ALTER TABLE media ADD COLUMN luma_avg REAL;
     ALTER TABLE media ADD COLUMN levels_at REAL;
+    """,
+    6: """
+    -- How far a widescreen picture is enlarged to fill the 4:3 screen: 0 = all of it with bars, 1 = filled,
+    -- sides cropped. NULL = the station's setting. A title's own value wins over its series'.
+    ALTER TABLE media ADD COLUMN fill_screen REAL;
+    ALTER TABLE series ADD COLUMN fill_screen REAL;
     """,
 }
 

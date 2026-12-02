@@ -16,13 +16,14 @@ from station.config import Config
 from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
 from station.library.scanner import series_id_for
 from station.library.thumbs import ensure_thumbnail
+from station.playout.picture import clean_fill
 
 Kind = Literal["program", "short", "commercial", "bumper"]
 
 _MEDIA_SELECT = """
 SELECT m.id, m.title, m.kind, m.duration_s, m.year, m.series_id, s.title AS series_title, m.season, m.episode,
        m.tags, m.notes, m.enabled, m.available, m.hold_until, m.width, m.height, m.video_codec, m.audio_codec,
-       m.probe_error, m.user_edited, m.added_at, m.path,
+       m.probe_error, m.user_edited, m.added_at, m.path, m.fill_screen,
        (SELECT MAX(started_at) FROM airing a WHERE a.media_id = m.id AND a.status != 'failed') AS last_aired,
        (SELECT COUNT(*) FROM airing a WHERE a.media_id = m.id AND a.status != 'failed') AS airings,
        (SELECT MIN(start_ts) FROM schedule_entry e WHERE e.media_id = m.id AND e.start_ts > :now) AS next_scheduled,
@@ -63,6 +64,7 @@ class MediaPatch(BaseModel):
     enabled: bool | None = None
     hold_days: float | None = Field(None, ge=0, le=3650)  # "don't repeat for N days"; 0 clears
     collection_ids: list[int] | None = None
+    fill_screen: float | None = Field(None, ge=0, le=1)  # null = as the series or station is set
 
 
 class SeriesPatch(BaseModel):
@@ -164,6 +166,8 @@ def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRout
                     sets[k] = data[k]
             if "enabled" in data:
                 sets["enabled"] = int(bool(data["enabled"]))
+            if "fill_screen" in data:
+                sets["fill_screen"] = None if data["fill_screen"] is None else clean_fill(data["fill_screen"])
             if "tags" in data:
                 tags = sorted({t.strip().lower() for t in data["tags"] or [] if t.strip()})
                 sets["tags"] = json.dumps(tags)

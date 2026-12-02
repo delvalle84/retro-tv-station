@@ -264,6 +264,11 @@ editing, block "hard start" times (a block currently waits for the running progr
 
 ## 10. Milestone 1 scope (implemented)
 
+- **Volume leveller** (`picture.LEVELLERS`): FFmpeg's `dynaudnorm` inside mpv. Measured on 40 titles from a real library
+  (integrated loudness, LUFS): unlevelled they ran from -31 to -11 (standard deviation 4.3); Normal gives -23 to -18 (1.0)
+  for no extra CPU to speak of. `loudnorm` was no more even and cost seven times the CPU on a Pi 4.
+- **Screen fill**: mpv's `panscan`. A title's `media.fill_screen` wins over its `series.fill_screen`, which wins over the
+  station's setting. It works on the file's shape, so black bars that are part of the video itself stay.
 - `station/library/jellyfin.py`: movies and episodes from a Jellyfin server, stored in `media` with a `jellyfin://<id>` path. The engine streams them, and `ScheduleGenerator.cover` fills in from local files when the server can't be reached.
 - `python -m station scan`: indexes the folders listed in `config/station.toml`. The folder name sets the kind:
   `commercials/`, `bumpers/` (station IDs), `shorts/`; everything else is a program.

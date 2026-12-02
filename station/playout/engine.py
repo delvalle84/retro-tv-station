@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 
 from station import db
@@ -132,6 +133,30 @@ class PlayoutEngine:
         measured = entry.luma_avg is not None
         return {"title": entry.title, "measured": measured, **self._auto_for(entry)}
 
+    def program_fill(self) -> dict | None:
+        """The program on air and the screen fill chosen for it (None = the station's setting)."""
+        with self._state_lock:
+            entry = self._picture_entry
+        if entry is None or getattr(entry, "kind", None) != "program":
+            return None
+        return {"title": entry.series_title or entry.title, "series": entry.series_id is not None, "fill": entry.fill}
+
+    def set_program_fill(self, fill: float | None) -> None:
+        """Remember a screen fill for the program on air (for a show, all its episodes) and apply it now."""
+        fill = None if fill is None else picture.clean_fill(fill)
+        with self._state_lock:
+            entry = self._picture_entry
+            if entry is None or entry.kind != "program":
+                raise ValueError("No program is on right now")
+            self._picture_entry = replace(entry, fill=fill)
+        with db.session(self.cfg.db_path) as conn:
+            if entry.series_id is not None:
+                conn.execute("UPDATE series SET fill_screen = ? WHERE id = ?", (fill, entry.series_id))
+            conn.execute("UPDATE media SET fill_screen = ? WHERE id = ?",
+                         (None if entry.series_id is not None else fill, entry.media_id))
+        if self._player_ready:
+            self._apply_picture()
+
     @staticmethod
     def _auto_for(entry: TimelineEntry | None) -> dict | None:
         if entry is None:
@@ -142,7 +167,9 @@ class PlayoutEngine:
         with self._state_lock:
             entry = self._picture_entry
         try:
-            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings(), self._auto_for(entry)))
+            # The test card is drawn for a 4:3 screen, so it's never enlarged.
+            fill = getattr(entry, "fill", None) if entry else 0.0
+            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings(), self._auto_for(entry), fill))
         except PlayerDied:
             raise
         except Exception as e:  # a picture setting must never take the station off the air
@@ -384,11 +411,11 @@ class PlayoutEngine:
             conn.commit()
 
     def _set_picture_entry(self, entry: TimelineEntry | None) -> None:
-        """Re-apply the picture for a new program (or the slate, with entry None) when Auto is on."""
+        """Re-apply the picture for a new program (or the slate, with entry None)."""
         with self._state_lock:
             changed = self._picture_entry != entry
             self._picture_entry = entry
-        if changed and self.picture_settings().get("auto"):
+        if changed:
             self._apply_picture()
 
     def _slate(self, subtitle: str | None) -> None:

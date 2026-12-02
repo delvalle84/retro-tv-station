@@ -26,6 +26,7 @@ from collections import deque
 from pathlib import Path
 
 from station.config import PlayoutConfig
+from station.playout.picture import LEVELLERS
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 
 log = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ class MpvPlayer(Player):
         self._events: deque[dict] = deque(maxlen=100)
         self._last_file_error: str | None = None
         self._white_limit = 100   # what the running mpv has loaded; a fresh mpv has no shader
+        self._leveller = 0        # likewise: a fresh mpv has no audio filter
 
     # ---- lifecycle ----------------------------------------------------------------------------
 
@@ -106,6 +108,7 @@ class MpvPlayer(Player):
         exe = self._executable()
         self.stop()
         self._white_limit = 100
+        self._leveller = 0
         if os.name != "nt":
             try:
                 os.unlink(self.ipc_path)
@@ -222,6 +225,13 @@ class MpvPlayer(Player):
                 self._white_limit = white
             else:
                 log.warning("mpv rejected the white limit shader: %s", reply.get("error"))
+        leveller = properties.pop("leveller", 0)
+        if leveller != self._leveller:   # only on change: swapping the filter interrupts the sound for a moment
+            reply = self.command("af", "set", LEVELLERS[leveller])
+            if reply.get("error") in (None, "success"):
+                self._leveller = leveller
+            else:
+                log.warning("mpv rejected the volume leveller: %s", reply.get("error"))
         for prop, value in properties.items():
             reply = self.command("set_property", prop, value)
             if reply.get("error") not in (None, "success"):

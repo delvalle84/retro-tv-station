@@ -34,8 +34,9 @@ director in plain English.
 - **Program notes.** Every title gets a short TV-Guide-style write-up (plot, director, cast) shown
   with what's playing. Vague episode notes can be re-done by looking up the season's episode guide
   on the web.
-- **Picture controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma,
-  changed live from the Settings page while you watch the set, with no restart.
+- **Picture and sound controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma, how widescreen
+  films fit the 4:3 screen (remembered per film or show), and a volume leveller so ads don't blare after a quiet film.
+  All of it changes live from the Settings page while you watch the set, with no restart.
 - **Library tools.** Turns messy download names into clean titles, years and series/episode numbers.
   Every rename stays in its folder and writes an undo file.
 

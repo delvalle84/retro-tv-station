@@ -23,6 +23,10 @@ const SHARPEN: { value: string; label: string }[] = [
   { value: "0", label: "Off" }, { value: "0.3", label: "Low" }, { value: "0.6", label: "Medium" }, { value: "1", label: "High" },
 ];
 
+const FILLS: { value: string; label: string }[] = [
+  { value: "0", label: "Whole" }, { value: "0.5", label: "Halfway" }, { value: "1", label: "Fill" },
+];
+
 const SLIDERS: { key: "contrast" | "brightness" | "gamma"; label: string; hint: string }[] = [
   { key: "contrast", label: "Contrast", hint: "Spread between the darkest and brightest parts." },
   { key: "brightness", label: "Brightness", hint: "Lifts or lowers everything, blacks included." },
@@ -59,7 +63,7 @@ function PicturePanel() {
   const isDefault = (Object.keys(state.defaults) as (keyof Picture)[]).every((k) => draft[k] === state.defaults[k]);
 
   return (
-    <Panel title="CRT picture" aside={state.live ? "Live" : "Station offline"}>
+    <Panel title="CRT picture and sound" aside={state.live ? "Live" : "Station offline"}>
       <div className="field">
         <span className="label">Black &amp; white signal</span>
         <div><Segmented label="Black and white signal" value={draft.black_and_white ? "on" : "off"}
@@ -77,6 +81,29 @@ function PicturePanel() {
           The settings below then fine-tune on top, for the TV itself.
         </span>
         <AutoStatus state={state} on={draft.auto} />
+      </div>
+      <div className="field">
+        <span className="label">Widescreen programs</span>
+        <div><Segmented label="Widescreen programs" value={String(draft.fill)} options={FILLS} onChange={(v) => change({ fill: Number(v) })} /></div>
+        <span className="hint">Whole shows everything, with bars above and below. Fill has no bars but loses the sides. Older 4:3 programs fill the screen either way.</span>
+      </div>
+      {state.program && (
+        <div className="field">
+          <span className="label">For {state.program.title}{state.program.series ? " (every episode)" : ""}</span>
+          <div><Segmented label={`Widescreen for ${state.program.title}`} value={String(state.program.fill ?? "")} options={[{ value: "", label: "Default" }, ...FILLS]}
+                          onChange={async (v) => {
+                            const s = await act("Picture updated", () => api.setProgramFill(v === "" ? null : Number(v)));
+                            if (s) setState(s);
+                          }} /></div>
+          <span className="hint">On now. Remembered for next time; Default follows the setting above.</span>
+        </div>
+      )}
+      <div className="field">
+        <span className="label">Volume leveller</span>
+        <div><Segmented label="Volume leveller" value={String(draft.leveller)}
+                        options={[{ value: "0", label: "Off" }, { value: "1", label: "Normal" }, { value: "2", label: "Loud" }]}
+                        onChange={(v) => change({ leveller: Number(v) })} /></div>
+        <span className="hint">Brings quiet programs up and loud ads down so they sound alike. Loud also evens out each program, for a small speaker. The sound can skip for a moment when you change it.</span>
       </div>
       <div className="field">
         <span className="label">Sharpening</span>

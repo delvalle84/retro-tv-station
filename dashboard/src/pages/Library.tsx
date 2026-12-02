@@ -253,6 +253,7 @@ function MediaEditor({ id, collections, series, onClose, onSaved }: {
   const [cols, setCols] = useState<number[]>([]);
   const [enabled, setEnabled] = useState(true);
   const [hold, setHold] = useState<number | null>(null);
+  const [fill, setFill] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -264,6 +265,7 @@ function MediaEditor({ id, collections, series, onClose, onSaved }: {
       });
       setCols(x.collections);
       setEnabled(x.enabled);
+      setFill(x.fill_screen == null ? "" : String(x.fill_screen));
     });
   }, [id]);
 
@@ -291,6 +293,8 @@ function MediaEditor({ id, collections, series, onClose, onSaved }: {
     if (enabled !== m.enabled) patch.enabled = enabled;
     if ([...cols].sort().join() !== [...m.collections].sort().join()) patch.collection_ids = cols;
     if (hold !== null) patch.hold_days = hold;
+    const fillValue = fill === "" ? null : Number(fill);
+    if (fillValue !== m.fill_screen) patch.fill_screen = fillValue;
     if (Object.keys(patch).length === 0) { setSaving(false); onClose(); return; }
     const r = await act("Saved", () => api.patchMedia(m.id, patch));
     setSaving(false);
@@ -368,6 +372,14 @@ function MediaEditor({ id, collections, series, onClose, onSaved }: {
           </select>
         </Field>
       </div>
+      <Field label="Widescreen on the TV" hint="Only matters for widescreen files. Applies the next time it airs.">
+        <select value={fill} onChange={(e) => setFill(e.target.value)}>
+          <option value="">{m.series_id ? "As the series or station is set" : "As the station is set"}</option>
+          <option value="0">Whole picture, with bars</option>
+          <option value="0.5">Halfway</option>
+          <option value="1">Fill the screen, sides cropped</option>
+        </select>
+      </Field>
       <Field label="Notes"><textarea rows={3} value={form.notes} onChange={set("notes")} /></Field>
 
       {m.user_edited && (
