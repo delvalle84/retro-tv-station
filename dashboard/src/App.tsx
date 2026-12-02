@@ -76,6 +76,7 @@ function Masthead({ route }: { route: RouteId }) {
           <a key={r.id} href={`#/${r.id}`} className={r.id === route ? "on" : ""}
              aria-current={r.id === route ? "page" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[r.id]} /></svg>{r.label}
+            {r.id === "settings" && status?.update && <span className="update-dot" role="img" aria-label="Update available" />}
           </a>
         ))}
       </nav>

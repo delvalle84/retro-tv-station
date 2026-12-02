@@ -175,6 +175,7 @@ place_files() {
         mv "$APP/station" "$APP/station.previous"
     fi
     mv "$APP/station.new" "$APP/station"
+    rm -f "$APP/.update.json"                # an update from the dashboard that was still on trial
     for f in requirements.txt README.md LICENSE docs tools; do
         [ ! -e "$SRC/$f" ] || { mkdir -p "$APP/$(dirname "$f")"; cp -r "$SRC/$f" "$APP/"; }
     done
@@ -206,7 +207,7 @@ place_files() {
 python_packages() {
     step "Setting up Python packages"
     [ -x "$APP/.venv/bin/python" ] || as_owner python3 -m venv "$APP/.venv"
-    as_owner "$APP/.venv/bin/pip" install --quiet --disable-pip-version-check -r "$APP/requirements.txt"
+    as_owner "$APP/.venv/bin/python" -m pip install --quiet --disable-pip-version-check -r "$APP/requirements.txt"
     (cd "$APP" && as_owner .venv/bin/python -c 'from station.config import load_config; import station.api.app; load_config()') ||
         die "The station doesn't start. Please report this, with the lines above, at https://github.com/$REPO/issues"
 }

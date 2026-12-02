@@ -46,3 +46,6 @@ max_steps = 24
 [web]
 host = "0.0.0.0"                  # reachable from your phone on the LAN
 port = 8080
+
+[updates]
+check = true                      # ask GitHub once a day for a new version; nothing installs until you press Update

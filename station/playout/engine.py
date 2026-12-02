@@ -109,6 +109,9 @@ class PlayoutEngine:
         self._hide_card()
         self.player.stop()
 
+    def alive(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
     def request_restart(self) -> None:
         self._note("info", "Player restart requested")
         self._restart.set()

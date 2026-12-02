@@ -106,6 +106,7 @@ def cmd_run(cfg: Config, args) -> int:
     from station.playout.mpv import MpvPlayer
     from station.playout.player import SimulatedPlayer
     from station.scheduling.generator import ScheduleGenerator
+    from station.updates import Updater
 
     with db.session(cfg.db_path) as conn:
         if cfg.library.scan_on_start and not args.no_scan:
@@ -131,15 +132,66 @@ def cmd_run(cfg: Config, args) -> int:
 
     host = cfg.web.host = args.host or cfg.web.host   # so Settings shows what is really in use
     port = cfg.web.port = args.port or cfg.web.port
+    updater = Updater(cfg)
+    updater.start()
     log.info("Dashboard: http://localhost:%d", port)
     try:
-        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin), host=host, port=port, log_level="warning")
+        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin, updater), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
+        updater.stop()
         meetings.stop()
         levels.stop()
         jellyfin.stop()
         engine.stop()
+    return 0
+
+
+def cmd_check(cfg: Config, args) -> int:
+    """Run against a copy of the data, off the air and unseen, to prove this version works here. Used before an update."""
+    import json
+    import socket
+    import threading
+    import urllib.request
+
+    import uvicorn
+
+    from station.api.app import create_app
+    from station.playout.engine import PlayoutEngine
+    from station.playout.player import SimulatedPlayer
+    from station.scheduling.generator import ScheduleGenerator
+
+    with db.session(cfg.db_path) as conn:
+        ScheduleGenerator(conn, cfg.schedule).ensure_horizon()
+    engine = PlayoutEngine(cfg, SimulatedPlayer())
+    engine.start()
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(cfg, engine), host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 120
+        while not server.started:
+            if not thread.is_alive() or time.monotonic() > deadline:
+                print("the dashboard didn't start", file=sys.stderr)
+                return 1
+            time.sleep(0.2)
+        time.sleep(3)      # a few turns of the engine
+        for path in ("/api/status", "/api/settings", "/api/picture", "/"):
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=60) as r:
+                body = r.read()
+            if path.startswith("/api"):
+                json.loads(body)
+        if not engine.alive():
+            print("the playout engine stopped", file=sys.stderr)
+            return 1
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+        engine.stop()
+    print("ok")
     return 0
 
 
@@ -164,13 +216,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host")
     p.add_argument("--port", type=int)
 
+    p = sub.add_parser("check", help="try this version against a copy of the data (used by updates)")
+    p.add_argument("--data", type=Path, required=True, help="folder with the copy")
+
     args = parser.parse_args(argv)
     try:
         cfg = load_config(args.config)
     except (ValueError, OSError) as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
+    if args.command == "check":
+        cfg.data_dir = args.data.resolve()
     setup_logging(cfg, args.verbose)
     db.init_db(cfg.db_path)
-    handler = {"scan": cmd_scan, "schedule": cmd_schedule, "now": cmd_now, "run": cmd_run}[args.command]
+    handler = {"scan": cmd_scan, "schedule": cmd_schedule, "now": cmd_now, "run": cmd_run, "check": cmd_check}[args.command]
     return handler(cfg, args)

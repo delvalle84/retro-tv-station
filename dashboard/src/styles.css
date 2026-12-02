@@ -728,6 +728,14 @@ button.setting-row {
 button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .setting-label { font-size: 13px; color: var(--dim); }
 .setting-value { font-size: 16px; white-space: pre-line; overflow-wrap: anywhere; }
+/* Update notice: a dot on the Settings tab, and a panel at the top of the page. */
+.update-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-left: var(--s4); border-radius: 50%; background: var(--orange); }
+.bb-settings-btn { position: relative; }
+.bb-settings-btn .update-dot { position: absolute; top: 6px; right: 6px; }
+.update-panel .panel-body > p { margin: 0 0 var(--s16); }
+.update-panel .panel-body > :last-child { margin-bottom: 0; }
+.system-update { margin-bottom: var(--s16); }
+.update-notes { margin: 0 0 var(--s16); white-space: pre-line; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
 .setting-next { margin-top: var(--s16); padding-top: var(--s16); border-top: 1px solid var(--line); }
 .setting-next p { margin: 0 0 var(--s8); }
 .folder-paths, .folder-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); }

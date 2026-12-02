@@ -27,6 +27,7 @@ from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.scheduling import timeline
 from station.scheduling.generator import ScheduleGenerator
+from station.updates import UpdateError, Updater
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 NEW_NOTES_CAP = 100   # most titles a single scan will write program notes for automatically
@@ -41,9 +42,11 @@ def guide_until(now: float) -> float:
 
 
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
-               meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None) -> FastAPI:
+               meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None,
+               updater: Updater | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
     jellyfin = jellyfin or jf.JellyfinSource(cfg)
+    updater = updater or Updater(cfg)
     app.include_router(library_routes.build_router(cfg, jellyfin))
     app.include_router(jellyfin_routes.build_router(jellyfin))
     app.include_router(programming_routes.build_router(cfg))
@@ -82,6 +85,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "engine": engine.snapshot() if engine else None,
             "library": {"counts": library, "unavailable": unavailable},
             "schedule": {"coverage_end": coverage_end},
+            "update": updater.available,
         }
 
     @app.post("/api/library/scan")
@@ -191,6 +195,25 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "web": vars(cfg.web),
             "storage": {"data_dir": str(cfg.data_dir), "db_bytes": db_size},
         }
+
+    @app.get("/api/updates")
+    def updates():
+        return updater.state()
+
+    @app.post("/api/updates/check")
+    def check_for_updates():
+        if not updater.checked or time.time() - updater.checked > 10:   # GitHub allows 60 an hour
+            updater.check()
+        return updater.state()
+
+    @app.post("/api/updates/install")
+    def install_update(version: str = Body(..., embed=True)):
+        """Installs the newest official release, which has to be the `version` the person was shown."""
+        try:
+            updater.install(version)
+        except UpdateError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        return updater.state()
 
     @app.get("/api/folders")
     def browse_folders(path: str | None = None):

@@ -5,6 +5,7 @@ import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor"
 import { Panel, Segmented } from "../ui";
 import { TitleCardPanel } from "./TitleCards";
 import { StationSettingsPanels, SystemInfo } from "./StationSettings";
+import { UpdatePanel } from "./Updates";
 
 function DisplayPanel() {
   const [p, setP] = useState<Phosphor>(getPhosphor);
@@ -169,6 +170,7 @@ export function SettingsPage() {
 
   return (
     <div className="settings-page">
+      <UpdatePanel />
       <SystemInfo />
       <Panel num="00" title="Station actions">
         <div className="controls">

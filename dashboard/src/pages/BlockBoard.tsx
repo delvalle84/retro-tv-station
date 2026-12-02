@@ -394,14 +394,16 @@ export function BoardShell({ route, routes, icons, children }: {
               {r.id === "onair" && <span className={`bb-dot ${air === "live" ? "" : "is-off"}`} aria-hidden="true" />}
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[r.id]} /></svg>
               <span className="bb-pill__label">{r.label}</span>
+              {r.id === "settings" && status?.update && <span className="update-dot" role="img" aria-label="Update available" />}
             </a>
           ))}
         </nav>
         <ModeSwitch />
         {/* Phones: Settings leaves the tab bar (five tabs at most) for a gear beside the appearance button. */}
         <a href="#/settings" className={`bb-settings-btn ${route === "settings" ? "is-on" : ""}`}
-           aria-label="Settings" aria-current={route === "settings" ? "page" : undefined}>
+           aria-label={status?.update ? "Settings, update available" : "Settings"} aria-current={route === "settings" ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons.settings} /></svg>
+          {status?.update && <span className="update-dot" aria-hidden="true" />}
         </a>
         <div className="bb-time">
           <span className="bb-label">{linkOk ? "Station time" : "No link to the station"}</span>

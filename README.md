@@ -131,7 +131,7 @@ curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/in
 ```
 
 It asks how the TV is connected and which USB drives hold your films, then installs the station and starts it at every
-power-on. Run it again to update. It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own
+power-on. Later versions install from the dashboard. It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own
 composite jack, or a modern TV straight from HDMI. (Pi 5 and composite haven't been tried on real hardware yet.)
 
 [docs/PI_SETUP.md](docs/PI_SETUP.md) has every step, from a blank SD card on, and what to check if there's no picture.
@@ -199,6 +199,14 @@ npm install
 npm run dev      # hot-reloading UI on http://localhost:5173, talking to the running station
 npm run build    # writes station/web/
 ```
+
+## Releasing a version
+
+1. Raise `__version__` in `station/__init__.py`, build the dashboard, run the tests and merge to `main`.
+2. Create a GitHub release tagged with the same number, such as `v0.2.0`. Its notes are shown on every station's dashboard.
+
+If a release needs new system packages, boot options or a changed service file, raise `SETUP` in the same file too. Stations then
+ask for the installer's line to be run instead of updating themselves.
 
 ## Tests
 

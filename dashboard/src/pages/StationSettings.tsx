@@ -6,6 +6,7 @@ import { api, type FolderListing, type JellyfinState, type SettingsChange, type 
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
 import { AiDrawer, modelName, useAi } from "./Ai";
+import { CheckForUpdates } from "./Updates";
 import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
@@ -272,6 +273,7 @@ export function SystemInfo() {
         <dl className="system-grid">
           {rows.map(([k, v]) => <div key={k}><dt className="setting-label">{k}</dt><dd className="setting-value">{v}</dd></div>)}
         </dl>
+        <div className="controls system-update"><CheckForUpdates /></div>
         <p className="dim small">To change these, edit <span className="mono">config/station.toml</span> and restart the station.</p>
       </div>
     </details>

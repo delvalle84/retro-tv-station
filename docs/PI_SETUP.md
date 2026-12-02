@@ -79,16 +79,21 @@ To get real breaks, add old commercials and station IDs. Put them in folders nam
 
 ## Later
 
+**Updates:** when there's a new version, a dot appears on Settings and an **Update now** button at the top of that page. The new
+version is tried against a copy of your data first. If it still doesn't start properly, the station goes back to the old one by
+itself. The station asks GitHub once a day and sends nothing about you; to stop that, add `[updates]` and `check = false`
+to `/opt/uhf13/config/station.toml`.
+
 | To… | Run on the Pi |
 |---|---|
-| Update, add a USB drive, or fix a broken install | The same `curl …` line again. Your settings, library and schedule are kept |
+| Add a USB drive, or fix a broken install | The same `curl …` line again. Your settings, library and schedule are kept |
 | Change how the TV is connected | The same line with ` -s -- --output crt` at the end (or `hdmi`, or `composite`) |
 | See what the station is doing | `journalctl -u uhf13 -f` (Ctrl+C to stop) |
 | Restart the station | `sudo systemctl restart uhf13` |
 | Shut down before unplugging | `sudo poweroff`, then wait for the green light to stop |
 | Remove it | The same line with ` -s -- --uninstall` at the end. Your files stay until you delete `/opt/uhf13` |
 
-If an update goes wrong, the version before it is in `/opt/uhf13/station.previous`.
+The version before the current one is kept in `/opt/uhf13/station.previous`.
 
 ## If something's off
 

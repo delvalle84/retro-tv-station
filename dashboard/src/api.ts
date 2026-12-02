@@ -81,6 +81,17 @@ export interface Status {
   engine: EngineState | null;
   library: { counts: Partial<Record<Kind, number>>; unavailable: number };
   schedule: { coverage_end: number | null };
+  update: string | null;   // a newer version that can be installed
+}
+
+export interface UpdateState {
+  version: string;
+  available: string | null; notes: string | null; url: string | null;
+  checked: number | null; error: string | null;
+  blocked: string | null;          // why this copy can't update itself
+  step: string | null;             // what an install is doing now
+  install_error: string | null;
+  last: { state: "trying" | "done" | "failed"; from: string; to: string; at: number } | null;
 }
 
 export interface Guide {
@@ -281,6 +292,9 @@ export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
   settings: () => request<StationSettings>("GET", "/api/settings"),
+  updates: () => request<UpdateState>("GET", "/api/updates"),
+  checkForUpdates: () => request<UpdateState>("POST", "/api/updates/check"),
+  installUpdate: (version: string) => request<UpdateState>("POST", "/api/updates/install", { version }),
   folders: (path: string | null) => request<FolderListing>("GET", `/api/folders${path ? qs({ path }) : ""}`),
   jellyfin: () => request<JellyfinState>("GET", "/api/jellyfin"),
   connectJellyfin: (url: string, api_key: string) => request<JellyfinState>("PUT", "/api/jellyfin", { url, api_key }),

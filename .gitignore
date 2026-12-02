@@ -10,6 +10,9 @@ dashboard/node_modules/
 # Station state: database, logs, thumbnails
 data/
 
+# Updates installed from the dashboard
+/.update*
+
 # Media: real libraries and generated test media stay local
 media/
 

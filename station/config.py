@@ -76,6 +76,11 @@ class WebConfig:
 
 
 @dataclass
+class UpdatesConfig:
+    check: bool = True      # ask GitHub once a day whether there's a new version; installing is always your choice
+
+
+@dataclass
 class Config:
     station: StationConfig = field(default_factory=StationConfig)
     library: LibraryConfig = field(default_factory=LibraryConfig)
@@ -83,7 +88,9 @@ class Config:
     playout: PlayoutConfig = field(default_factory=PlayoutConfig)
     web: WebConfig = field(default_factory=WebConfig)
     director: DirectorConfig = field(default_factory=DirectorConfig)
+    updates: UpdatesConfig = field(default_factory=UpdatesConfig)
     data_dir: Path = PROJECT_ROOT / "data"
+    path: Path | None = None      # the file this came from
 
     @property
     def db_path(self) -> Path:
@@ -128,7 +135,9 @@ def load_config(path: Path | None = None) -> Config:
         playout=_section(PlayoutConfig, raw.get("playout", {}), "playout"),
         web=_section(WebConfig, raw.get("web", {}), "web"),
         director=_section(DirectorConfig, raw.get("director", {}), "director"),
+        updates=_section(UpdatesConfig, raw.get("updates", {}), "updates"),
         data_dir=resolve_path(raw.get("data_dir", "data")),
+        path=path.resolve() if path.exists() else None,
     )
     cfg.library.paths = [resolve_path(p) for p in cfg.library.paths]
     if cfg.playout.standby_image:
