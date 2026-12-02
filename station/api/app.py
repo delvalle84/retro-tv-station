@@ -143,6 +143,17 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
         """CRT picture adjustments; changes apply live to the feed."""
         return picture_state(engine.picture_settings() if engine else picture.load(cfg.data_dir / "picture.json"))
 
+    @app.post("/api/picture/title-card")
+    def show_title_card(board: bool = Body(False, embed=True)):
+        """Show the title card for the program on air, or the coming-up board, on the TV now in the chosen style."""
+        if engine is None:
+            raise HTTPException(status_code=409, detail="The station isn't running")
+        try:
+            engine.show_card_now(board)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        return {"ok": True}
+
     @app.put("/api/picture/program")
     def put_program_fill(fill: float | None = Body(None, embed=True, ge=0, le=1)):
         """How the program on air fits the screen, remembered for it (or its whole series). null = the station's setting."""

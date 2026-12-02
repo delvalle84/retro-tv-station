@@ -37,6 +37,8 @@ director in plain English.
 - **Picture and sound controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma, how widescreen
   films fit the 4:3 screen (remembered per film or show), and a volume leveller so ads don't blare after a quiet film.
   All of it changes live from the Settings page while you watch the set, with no restart.
+- **Title cards, if you want them.** What's on and what's next as a program starts, and what's coming up during breaks, in four period styles
+  from a late-movie card to a line of the TV listings.
 - **Library tools.** Turns messy download names into clean titles, years and series/episode numbers.
   Every rename stays in its folder and writes an undo file.
 

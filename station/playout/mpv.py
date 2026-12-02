@@ -28,11 +28,13 @@ from pathlib import Path
 from station.config import PlayoutConfig
 from station.playout.picture import LEVELLERS
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
+from station.playout.titlecard import FONT_DIR
 
 log = logging.getLogger(__name__)
 
 COMMAND_TIMEOUT_S = 5.0
 CONNECT_TIMEOUT_S = 10.0
+OVERLAY_ID = 13             # the title card's own layer, apart from mpv's messages
 SLATE_DURATION_MS = 24 * 3600 * 1000
 
 
@@ -137,6 +139,9 @@ class MpvPlayer(Player):
                     raise PlayerDied(f"could not connect to mpv IPC at {self.ipc_path}")
                 time.sleep(0.1)
         log.info("mpv started (pid %s)", self._proc.pid)
+        # Set here rather than as an argument: an mpv too old to know it would refuse to start.
+        if self.command("set_property", "osd-fonts-dir", str(FONT_DIR)).get("error") != "success":
+            log.warning("This mpv can't load the station's own fonts; title cards use the system's")
 
     def _connect(self) -> None:
         if os.name == "nt":
@@ -236,6 +241,12 @@ class MpvPlayer(Player):
             reply = self.command("set_property", prop, value)
             if reply.get("error") not in (None, "success"):
                 log.warning("mpv rejected %s=%s: %s", prop, value, reply.get("error"))
+
+    def overlay(self, ass: str | None, width: int = 0, height: int = 0) -> None:
+        if ass is None:
+            self.command("osd-overlay", OVERLAY_ID, "none", "")
+        else:
+            self.command("osd-overlay", OVERLAY_ID, "ass-events", ass, width, height, 10, False, False)
 
     def snapshot(self, path: str) -> bool:
         # "video": the decoded frame alone, without subtitles or on-screen text, at the video's size.

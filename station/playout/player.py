@@ -62,6 +62,9 @@ class Player(ABC):
         """Set picture properties (saturation, sharpen, contrast...) live. Optional."""
         self.picture = dict(properties)
 
+    def overlay(self, ass: str | None, width: int = 0, height: int = 0) -> None:
+        """Draw ASS events, laid out for a width x height screen, over the video; None takes them away. Optional."""
+
     def snapshot(self, path: str) -> bool:
         """Save the video frame on screen as an image at `path` (format from its extension).
         Optional: False when the player can't, and the dashboard shows the poster still instead."""

@@ -1,5 +1,5 @@
 """Picture and sound adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma, white
-limit, how widescreen fits the screen, and volume levelling.
+limit, how widescreen fits the screen, volume levelling, and the title card.
 
 All of them are mpv properties that change live while a program plays, so the dashboard can toggle
 them and the TV updates within a second. They're saved to data/picture.json and re-applied whenever
@@ -12,6 +12,8 @@ import json
 import logging
 import math
 from pathlib import Path
+
+from station.playout.titlecard import STYLES
 
 log = logging.getLogger(__name__)
 
@@ -29,8 +31,14 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     # Widescreen on a 4:3 set: 0 = the whole picture with bars, 1 = fills the screen with the sides cropped,
     # 0.5 = halfway. A title or series can have its own (media.fill_screen, series.fill_screen).
     "fill": (0.0, 0.0, 1.0),
+    # How much smaller the picture is drawn, in %, for a set that hides the edges (overscan). Split over both sides.
+    "margin": (0, 0, 10),
     "leveller": (0, 0, 2),          # evens out the volume between programs and ads: 0 = off, 1 = normal, 2 = loud
+    "title_card": (0, 0, 1),        # show what's on, and what's next, as a program starts (titlecard.py)
+    # A full screen of the next few programs, in place of stand-by, during breaks: 0 = never, 1 = most of the time, 2 = always.
+    "coming_up": (0, 0, 2),
 }
+CHOICES = {"title_card_style": tuple(STYLES)}   # the first is the default
 FILLS = (0.0, 0.5, 1.0)
 
 # FFmpeg's dynaudnorm follows the level over a few seconds (f = step in ms, g = how many steps it looks across), so
@@ -42,8 +50,8 @@ LEVELLERS = {
     1: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=500:g=31:p=0.71:m=6:r=0.12:t=0.01]",
     2: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=300:g=15:p=0.71:m=15:r=0.16:t=0.005]",
 }
-SWITCHES = ("black_and_white", "auto")
-DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()}
+SWITCHES = ("black_and_white", "auto", "title_card")
+DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()} | {k: v[0] for k, v in CHOICES.items()}
 
 # Automatic adjustment. It aims every program at the same picture, but only part of the way
 # (STRENGTH), so a film that is dark on purpose stays darker than a bright sitcom.
@@ -58,6 +66,11 @@ def clean(values: dict) -> dict:
     """Validate a (partial) update; unknown keys raise ValueError, numbers are clamped to range."""
     out = {}
     for k, v in values.items():
+        if k in CHOICES:
+            if v not in CHOICES[k]:
+                raise ValueError(f"{k} must be one of {', '.join(CHOICES[k])}")
+            out[k] = v
+            continue
         if k not in FIELDS:
             raise ValueError(f"Unknown picture setting {k!r}")
         if k in SWITCHES:
@@ -67,7 +80,7 @@ def clean(values: dict) -> dict:
             out[k] = round(min(hi, max(lo, float(v))), 2)
             if k == "fill":
                 out[k] = clean_fill(out[k])
-            elif k == "leveller":
+            elif k in ("leveller", "coming_up"):
                 out[k] = round(out[k])
     return out
 
@@ -145,6 +158,7 @@ def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None 
         "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
         "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),
         "panscan": settings["fill"] if fill is None else fill,
+        **{f"video-margin-ratio-{side}": settings["margin"] / 200 for side in ("left", "right", "top", "bottom")},
         # Not mpv properties: the player turns them into a shader and an audio filter (see MpvPlayer.apply_picture).
         "white_limit": round(settings["white_limit"]),
         "leveller": settings["leveller"],

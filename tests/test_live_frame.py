@@ -43,12 +43,12 @@ class LiveFrameTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def on_air(self, entry_id: int):
-        self.engine._current = SimpleNamespace(id=entry_id)
+        self.engine._current = SimpleNamespace(id=entry_id, is_slate=False)
         self.engine.mode = "on_air"
 
     def test_nothing_when_not_on_air(self):
         self.engine.mode = "slate"
-        self.engine._current = SimpleNamespace(id=1)
+        self.engine._current = SimpleNamespace(id=1, is_slate=False)
         self.assertIsNone(self.engine.live_frame())
         self.assertEqual(self.player.shots, 0)
 
@@ -83,7 +83,7 @@ class LiveFrameTests(unittest.TestCase):
     def test_simulated_player_has_no_frames(self):
         engine = PlayoutEngine(Config(data_dir=Path(self.tmp.name)), SimulatedPlayer())
         engine.frame_path = Path(self.tmp.name) / "sim.jpg"
-        engine._current, engine.mode = SimpleNamespace(id=1), "on_air"
+        engine._current, engine.mode = SimpleNamespace(id=1, is_slate=False), "on_air"
         self.assertIsNone(engine.live_frame())
 
 

@@ -3,6 +3,7 @@ import { api, type Picture, type PictureState } from "../api";
 import { useStation } from "../station";
 import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor";
 import { Panel, Segmented } from "../ui";
+import { TitleCardPanel } from "./TitleCards";
 import { StationSettingsPanels, SystemInfo } from "./StationSettings";
 
 function DisplayPanel() {
@@ -60,7 +61,9 @@ function PicturePanel() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(send, delay);   // sliders: send once dragging pauses
   };
-  const isDefault = (Object.keys(state.defaults) as (keyof Picture)[]).every((k) => draft[k] === state.defaults[k]);
+  // Title cards have their own panel and aren't part of this one's reset.
+  const { title_card: _on, title_card_style: _style, coming_up: _board, ...defaults } = state.defaults;
+  const isDefault = (Object.keys(defaults) as (keyof typeof defaults)[]).every((k) => draft[k] === defaults[k]);
 
   return (
     <Panel title="CRT picture and sound" aside={state.live ? "Live" : "Station offline"}>
@@ -99,6 +102,13 @@ function PicturePanel() {
         </div>
       )}
       <div className="field">
+        <span className="label">Screen edge margin</span>
+        <div><Segmented label="Screen edge margin" value={String(draft.margin)}
+                        options={[{ value: "0", label: "Off" }, { value: "5", label: "5%" }, { value: "10", label: "10%" }]}
+                        onChange={(v) => change({ margin: Number(v) })} /></div>
+        <span className="hint">Old sets hide the outer edge of the picture. This draws it a little smaller, so titles and captions aren't cut off.</span>
+      </div>
+      <div className="field">
         <span className="label">Volume leveller</span>
         <div><Segmented label="Volume leveller" value={String(draft.leveller)}
                         options={[{ value: "0", label: "Off" }, { value: "1", label: "Normal" }, { value: "2", label: "Loud" }]}
@@ -131,7 +141,7 @@ function PicturePanel() {
         </span>
       </div>
       <div className="controls">
-        <button type="button" disabled={isDefault} onClick={() => change(state.defaults)}>Reset to normal</button>
+        <button type="button" disabled={isDefault} onClick={() => change(defaults)}>Reset to normal</button>
       </div>
       <p className="dim small">Changes show on the TV within a second and are kept after restarts.</p>
     </Panel>
@@ -169,6 +179,7 @@ export function SettingsPage() {
         </div>
       </Panel>
       <PicturePanel />
+      <TitleCardPanel />
       {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
       {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
       <StationSettingsPanels />

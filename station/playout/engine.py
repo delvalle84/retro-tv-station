@@ -15,11 +15,12 @@ import time
 from collections import deque
 from dataclasses import replace
 from pathlib import Path
+from typing import Callable
 
 from station import db
 from station.config import Config
 from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
-from station.playout import picture
+from station.playout import picture, titlecard
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 from station.scheduling import timeline
 from station.scheduling.blocks import prune_expired
@@ -33,6 +34,7 @@ DRIFT_CHECK_EVERY_S = 5.0
 SETTLE_GRACE_S = 3.0      # let a freshly loaded file start before judging it
 EARLY_END_ALLOWANCE_S = 3.0
 STALL_LIMIT_S = 15.0      # a stream stuck this long is given up on and covered from local files
+BOARD_LINGER_S = 0.4      # the coming-up board stays until the next item has had time to appear
 STREAM_RETRY_S = 30.0     # with nothing local to show, how often to see if Jellyfin is back
 HORIZON_CHECK_EVERY_S = 60.0
 FRAME_REFRESH_S = 15.0    # the dashboard's live frame is grabbed from the player at most this often
@@ -62,6 +64,10 @@ class PlayoutEngine:
         self._stalled_since: float | None = None
         self._waiting_for: object = None      # the streamed entry the slate is standing in for
         self._stream_retry_at = 0.0
+        self._card_due: float | None = None   # when what's on air gets its title card, or the coming-up board
+        self._board_up = False                # the coming-up board is covering the screen
+        self._card_stop = threading.Event()   # set to take down the one showing now
+        self._card_thread: threading.Thread | None = None
         self.player = player
         self._stop = threading.Event()
         self._restart = threading.Event()
@@ -100,6 +106,7 @@ class PlayoutEngine:
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=5)
+        self._hide_card()
         self.player.stop()
 
     def request_restart(self) -> None:
@@ -181,7 +188,7 @@ class PlayoutEngine:
         is asked at most every FRAME_REFRESH_S, and at once when the program changes."""
         with self._state_lock:
             entry = self._current if self.mode == "on_air" else None
-        if entry is None:
+        if entry is None or entry.is_slate:     # the coming-up board is drawn over the video, not in it
             return None
         with self._frame_lock:
             have = self._frame is not None and self._frame[1] == entry.id and self.frame_path.exists()
@@ -250,6 +257,7 @@ class PlayoutEngine:
             self.player_restarts += 1
         self._restart.clear()
         self._player_ready = False
+        self._board_up = False
         self.player.start()
         self._apply_picture()
         self._player_ready = True
@@ -284,14 +292,114 @@ class PlayoutEngine:
         entry = timeline.entry_at(conn, now)
         if _entry_key(entry) != self._current_key:
             self._switch(conn, entry, now)
-        elif self.mode == "on_air" and entry and now - self._switched_at >= SETTLE_GRACE_S:
-            self._supervise(conn, entry, now)
+        elif self.mode == "on_air" and entry and not entry.is_slate:
+            if self._board_up and now - self._switched_at >= BOARD_LINGER_S:
+                self._board_up = False          # what comes after it has a picture by now
+                self.player.overlay(None)
+            if now - self._switched_at >= SETTLE_GRACE_S:
+                self._supervise(conn, entry, now)
+            if self._card_due is not None and now >= self._card_due and self.mode == "on_air":
+                self._card_due = None
+                card = self._title_card(conn, entry)
+                if card:
+                    self._show_card(card, titlecard.HOLD_S)
         elif self._waiting_for is not None and self._waiting_for == self._current_key and now >= self._stream_retry_at:
             self._switch(conn, entry, now)   # nothing local could fill in: is Jellyfin back?
+
+    # ---- title card and coming-up board -------------------------------------------------------
+
+    def show_card_now(self, board: bool = False) -> None:
+        """Show the title card, or the coming-up board, whether or not they're turned on: to see a style on the set."""
+        with self._state_lock:
+            entry = self._current if self.mode == "on_air" else None
+        if entry is None or entry.is_slate or not self._player_ready:
+            raise ValueError("Nothing is playing right now")
+        if entry.kind != "program" and not board:
+            raise ValueError("Title cards show over a program, and a break is on right now")
+        with db.session(self.cfg.db_path) as conn:
+            card = self._board(conn, time.time()) if board else self._title_card(conn, entry)
+        if card:
+            self._show_card(card, titlecard.BOARD_SAMPLE_S if board else titlecard.HOLD_S)
+
+    def _title_card(self, conn, entry: TimelineEntry) -> Callable[[float], str] | None:
+        station = self.cfg.station
+        return self._drawing(lambda: titlecard.describe(conn, entry, station.name, station.channel))
+
+    def _board(self, conn, now: float) -> Callable[[float], str] | None:
+        station = self.cfg.station
+        return self._drawing(lambda: titlecard.coming_up(conn, now, station.name, station.channel))
+
+    def _drawing(self, words) -> Callable[[float], str] | None:
+        """The card at any stage of its fade, or None if there's nothing to say. Never an error: a card must not
+        take the station off the air."""
+        try:
+            s, card = self.picture_settings(), words()
+            if card is None:
+                return None
+            at = lambda fade: titlecard.draw(s["title_card_style"], card, s["white_limit"], fade)  # noqa: E731
+            at(1.0)
+            return at
+        except Exception as e:
+            log.warning("Couldn't draw the card: %s", e)
+            return None
+
+    def _show_card(self, at: Callable[[float], str], hold: float) -> None:
+        self._hide_card()
+        stop = self._card_stop = threading.Event()
+        self._card_thread = threading.Thread(target=self._run_card, args=(at, hold, stop), name="title-card", daemon=True)
+        self._card_thread.start()
+
+    def _show_board(self, conn, entry: TimelineEntry, now: float) -> bool:
+        """Fill a gap in a break with the coming-up board instead of the stand-by card. False if there's none to show."""
+        if entry.end - now < titlecard.BOARD_MIN_S or not titlecard.board_turn(self.picture_settings()["coming_up"], entry.start):
+            return False
+        at = self._board(conn, now)
+        if at is None:
+            return False
+        self.player.overlay(at(1.0), titlecard.W, titlecard.H)   # first, so the card underneath is never seen
+        self._board_up = True
+        self._slate(None)
+        self._set_mode("on_air")
+        self._note("info", "ON AIR: Coming up")
+        return True
+
+    def _run_card(self, at, hold: float, stop: threading.Event) -> None:
+        steps, pause = titlecard.FADE_STEPS, titlecard.FADE_S / titlecard.FADE_STEPS
+        try:
+            for i in range(1, steps + 1):
+                self.player.overlay(at(i / steps), titlecard.W, titlecard.H)
+                if stop.wait(pause):
+                    return
+            if stop.wait(hold):
+                return
+            for i in range(steps - 1, 0, -1):
+                self.player.overlay(at(i / steps), titlecard.W, titlecard.H)
+                if stop.wait(pause):
+                    return
+        except Exception as e:   # incl. a dead player: the playout loop notices and restarts it
+            log.debug("Title card interrupted: %s", e)
+        finally:
+            try:
+                self.player.overlay(None)
+            except Exception:
+                pass
+
+    def _hide_card(self) -> None:
+        self._card_stop.set()
+        if self._card_thread is not None and self._card_thread is not threading.current_thread():
+            self._card_thread.join(timeout=2)
+        self._card_thread = None
+
+    def _drop_board(self) -> None:
+        if self._board_up:
+            self._board_up = False
+            self.player.overlay(None)
 
     # ---- transitions --------------------------------------------------------------------------
 
     def _switch(self, conn, entry: TimelineEntry | None, now: float) -> None:
+        self._hide_card()
+        self._card_due = None
         self._close_airing(conn, now, "aired")
         with self._state_lock:
             self._current = entry
@@ -301,10 +409,13 @@ class PlayoutEngine:
         self._stalled_since = None
 
         if entry is None:
+            self._drop_board()
             self._slate("Nothing scheduled")
             return
         if entry.is_slate:
-            self._slate(None)
+            if not self._show_board(conn, entry, now):
+                self._drop_board()
+                self._slate(None)
             return
         if is_remote(entry.path):
             try:
@@ -333,6 +444,9 @@ class PlayoutEngine:
         self._airing_id = cur.lastrowid
         joined = f" (joined {_hms(offset)} in)" if offset > 2 else ""
         self._note("info", f"ON AIR: {entry.title}{joined}")
+        # Only as a program begins: after a restart halfway through, a card would be an interruption.
+        if entry.kind == "program" and offset < titlecard.START_S and self.picture_settings()["title_card"]:
+            self._card_due = entry.start + titlecard.START_S
 
     def _play(self, entry: TimelineEntry, offset: float, stream: tuple[str, dict[str, str]] | None) -> None:
         if stream:
@@ -396,6 +510,7 @@ class PlayoutEngine:
 
     def _fail(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
         self._record_failure(conn, entry, now, reason)
+        self._drop_board()
         self._slate("Technical difficulties")
 
     def _record_failure(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
@@ -419,6 +534,8 @@ class PlayoutEngine:
             self._apply_picture()
 
     def _slate(self, subtitle: str | None) -> None:
+        if not self._board_up:
+            self._hide_card()
         self._set_picture_entry(None)   # the test card is shown as it is
         image = self.cfg.playout.standby_image
         if image and os.path.isfile(image):

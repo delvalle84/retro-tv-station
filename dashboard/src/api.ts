@@ -30,6 +30,7 @@ export interface Entry {
   info?: string | null;
 }
 
+export type TitleCardStyle = "feature" | "lower_third" | "listing" | "pattern";
 export interface Picture {
   black_and_white: boolean;
   auto: boolean;
@@ -39,6 +40,10 @@ export interface Picture {
   gamma: number;
   white_limit: number;   // % of full white; 100 = off
   fill: number;          // widescreen: 0 = whole picture with bars, 1 = fills the screen
+  margin: number;        // % smaller the picture is drawn, for a set that hides the edges
+  title_card: boolean;   // show what's on as a program starts
+  title_card_style: TitleCardStyle;
+  coming_up: number;     // full-screen list of what's next, during breaks: 0 = never, 1 = most, 2 = every
   leveller: number;      // volume: 0 = off, 1 = normal, 2 = loud
 }
 
@@ -289,6 +294,7 @@ export const api = {
   restartPlayer: () => request<{ ok: true }>("POST", "/api/playout/restart"),
   picture: () => request<PictureState>("GET", "/api/picture"),
   setProgramFill: (fill: number | null) => request<PictureState>("PUT", "/api/picture/program", { fill }),
+  showTitleCard: (board: boolean) => request<{ ok: true }>("POST", "/api/picture/title-card", { board }),
   setPicture: (update: Partial<Picture>) => request<PictureState>("PUT", "/api/picture", update),
 
   override: (media_id: number, start_ts?: number) =>

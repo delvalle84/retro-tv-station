@@ -132,7 +132,7 @@ export function BlockBoard() {
 
   // An ad break (commercials and station IDs) runs until the next program. Then the hero features the program
   // coming back, with the break's own countdown, and "Up next" moves on to the one after.
-  const inBreak = !!on && !!next && (on.kind === "commercial" || on.kind === "bumper");
+  const inBreak = !!on && !!next && (on.kind === "commercial" || on.kind === "bumper" || (on.kind === "slate" && air === "live"));
   // The break began when the last program before it ended (or with this entry, if that isn't loaded yet).
   const programEnds = recent.filter((e) => (e.kind === "program" || e.kind === "short") && e.end <= now).map((e) => e.end);
   const breakStart = inBreak ? (programEnds.length ? Math.max(...programEnds) : on!.start) : 0;
@@ -196,7 +196,7 @@ export function BlockBoard() {
               <p className="bb-airing">Nothing is airing right now. Scheduled:</p>
             )}
             {air === "live" && inBreak && (
-              <p className="bb-airing">Now airing: <b>{on!.title}</b> · {KIND_LABEL[on!.kind]}. Coming back:</p>
+              <p className="bb-airing">Now airing: {on!.kind === "slate" ? <b>What's coming up</b> : <><b>{on!.title}</b> · {KIND_LABEL[on!.kind]}</>}. Coming back:</p>
             )}
             <h1 className="bb-hero__title" id="bb-now-title">
               {featured ? showName(featured) : status ? "Off the air" : "Acquiring signal…"}

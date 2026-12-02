@@ -111,6 +111,13 @@ class FillAndVolumeTest(unittest.TestCase):
         self.engine.set_program_fill(0)                                      # "every episode" includes this one
         self.assertEqual((self.air(3), self.air(2)), (0.0, 0.0))
 
+    def test_edge_margin_is_split_over_the_sides_and_covers_the_test_card(self):
+        self.engine._set_picture_entry(None)
+        self.engine.set_picture({"margin": 10})
+        sides = {k: v for k, v in self.engine.player.picture.items() if k.startswith("video-margin")}
+        self.assertEqual((len(sides), set(sides.values())), (4, {0.05}))
+        self.assertEqual(picture.clean({"margin": 80})["margin"], 10)
+
     def test_nothing_on_air(self):
         with self.assertRaises(ValueError):
             self.engine.set_program_fill(1)

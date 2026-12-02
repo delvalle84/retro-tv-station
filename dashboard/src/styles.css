@@ -740,6 +740,11 @@ button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .drawer-section > :is(h3, p, .field, .controls) { margin: 0; }
 .drawer-section h3 { font-size: 18px; color: var(--cream); }
 .drawer-section .mono { overflow-wrap: anywhere; }
+.card-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s16); }
+.card-styles button { display: flex; flex-direction: column; align-items: stretch; gap: var(--s8); padding: var(--s8); border: 2px solid transparent; text-align: left; text-transform: none; letter-spacing: 0; font-size: 14px; }
+.card-styles button.on { border-color: var(--cream); }
+.card-styles img { display: block; width: 100%; height: auto; border-radius: 4px; }
+@media (max-width: 900px) { .card-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s8); } }
 .check-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .check-list li + li { border-top: 1px solid var(--line); }
 .check-list label { display: flex; align-items: center; gap: var(--s16); min-height: 48px; padding: var(--s8) var(--s16); cursor: pointer; }
