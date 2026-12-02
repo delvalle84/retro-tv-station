@@ -142,6 +142,23 @@ To tidy messy file names, `python tools\library_cleanup.py plan <library-path>` 
 without changing anything. Review it, then run `apply rename-plan.csv`, which writes an undo file for
 `undo <file>`. The rules in that script were written for one particular library, so adjust them for yours.
 
+## Using Jellyfin (optional)
+
+If your movies and shows are already in [Jellyfin](https://jellyfin.org), the station can play them from there over your
+network instead of from its own drive. In Jellyfin, open Dashboard, then API Keys, and add one. Then on the station's
+Settings page choose **Jellyfin > Connect**, enter the server's address and the key, and tick the libraries to use.
+
+- Titles, years, episode numbers, descriptions and genres come from Jellyfin. Changes there arrive within 6 hours, or at once
+  with **Rescan library**. Anything you edit on the station stays as you left it.
+- The computer running Jellyfin has to be on. When it isn't, the station fills in from local files, so keep your ads and
+  station IDs, and ideally a few programs of different lengths, on the station itself.
+- The original file is sent as it is, so the station has to be able to play it. Very large files need a wired or good
+  wireless connection.
+- Auto picture doesn't adjust streamed titles yet.
+
+A folder shared by another computer works too: mount it on the station, for example under `/mnt`, and add it as a
+library folder.
+
 ## Turning on the AI features (optional)
 
 1. Create an API key at console.anthropic.com.

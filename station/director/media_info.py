@@ -108,7 +108,9 @@ def remaining(conn: sqlite3.Connection, lookup: bool = False) -> int:
 
 
 def describe(r: sqlite3.Row) -> dict:
-    d = {"id": r["id"], "title": r["title"], "file": r["path"].replace("\\", "/").rsplit("/", 2)[-2:]}
+    d = {"id": r["id"], "title": r["title"]}
+    if not r["path"].startswith("jellyfin://"):   # those have an id for a path, which says nothing
+        d["file"] = r["path"].replace("\\", "/").rsplit("/", 2)[-2:]
     for k in ("year", "series", "season", "episode"):
         if r[k] is not None:
             d[k] = r[k]

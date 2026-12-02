@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { api, type FolderListing, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
+import { JellyfinCard } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
 type Section = "station" | "schedule" | "library";
@@ -302,6 +303,7 @@ export function StationSettingsPanels() {
             </div>
           )}
         </SettingsCard>
+        <JellyfinCard />
       </div>
       <SystemInfo settings={settings} />
       {Editor && <Editor settings={settings} focus={editing.focus} onClose={close} onSaved={saved} />}

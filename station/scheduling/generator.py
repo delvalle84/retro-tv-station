@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import random
 import sqlite3
 import threading
@@ -180,6 +181,42 @@ class ScheduleGenerator:
             self.conn.commit()
             self.extend(self.clock() + self.cfg.horizon_hours * 3600)
             return entry_id
+
+    def cover(self, entry_id: int, now: float, usable: Callable[[str], bool] = os.path.isdir) -> int:
+        """A streamed program can't play: fill the rest of its time from local files, leaving everything after
+        it where it was. Returns how many entries were added; 0 (and no change) when there's nothing local to show.
+        `usable` says whether a library folder is there, so an unplugged drive isn't chosen."""
+        with _write_lock:
+            row = self.conn.execute("SELECT start_ts, end_ts FROM schedule_entry WHERE id = ?", (entry_id,)).fetchone()
+            if row is None or row["end_ts"] - now < 1:
+                return 0
+            end = row["end_ts"]
+            roots = {r[0] for r in self.conn.execute(
+                "SELECT DISTINCT root FROM media WHERE path NOT LIKE 'jellyfin://%' AND available = 1") if usable(r[0])}
+            local = {r["id"] for r in self.conn.execute(
+                "SELECT id, root FROM media WHERE path NOT LIKE 'jellyfin://%'") if r["root"] in roots}
+            ctx = self._load_context(now)
+            ctx.library = [c for c in ctx.library if c.id in local]
+            ctx.programs = [c for c in ctx.programs if c.id in local]
+            rng = random.Random(f"cover:{int(now)}")
+            out: list[PlannedEntry] = []
+            t = now
+            while (picked := self._choose_program(t, ctx, rng, room=end - t)) is not None:
+                program, label, reason = picked
+                out.append(PlannedEntry(t, t + program.duration, program.id, program.kind, label,
+                                        f"Filling in while Jellyfin can't be reached. {reason}"))
+                ctx.last[program.id] = t
+                t += program.duration
+            if end - t > EPSILON:
+                out += self._fill_break(t, end, ctx, rng)
+            if not any(e.media_id for e in out):
+                return 0
+            if now - row["start_ts"] < 10:   # it never got going
+                self.conn.execute("DELETE FROM schedule_entry WHERE id = ?", (entry_id,))
+            else:
+                self.conn.execute("UPDATE schedule_entry SET end_ts = ? WHERE id = ?", (now, entry_id))
+            self._insert(out)
+            return len(out)
 
     def remove_entry(self, entry_id: int) -> int:
         """Delete an entry (typically an override) and re-plan from where it started."""

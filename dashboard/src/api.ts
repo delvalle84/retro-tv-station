@@ -220,6 +220,11 @@ export interface StationSettings {
 }
 /** A folder on the station's computer. path null: the list of drives and other starting places. */
 export interface FolderListing { path: string | null; parent: string | null; videos: number; folders: { name: string; path: string }[] }
+export interface JellyfinLibrary { id: string; name: string }
+export type JellyfinState = { connected: false } | {
+  connected: true; url: string; server_name: string; libraries: JellyfinLibrary[]; titles: number;
+  error: string | null; last_sync: number | null;
+};
 export type SettingsChange = { [S in "station" | "library" | "schedule"]?: Partial<StationSettings[S]> };
 
 export class ApiError extends Error {
@@ -258,6 +263,11 @@ export const api = {
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
   settings: () => request<StationSettings>("GET", "/api/settings"),
   folders: (path: string | null) => request<FolderListing>("GET", `/api/folders${path ? qs({ path }) : ""}`),
+  jellyfin: () => request<JellyfinState>("GET", "/api/jellyfin"),
+  connectJellyfin: (url: string, api_key: string) => request<JellyfinState>("PUT", "/api/jellyfin", { url, api_key }),
+  disconnectJellyfin: () => request<JellyfinState>("DELETE", "/api/jellyfin"),
+  jellyfinLibraries: () => request<JellyfinLibrary[]>("GET", "/api/jellyfin/libraries"),
+  setJellyfinLibraries: (ids: string[]) => request<{ state: JellyfinState; summary: string }>("PUT", "/api/jellyfin/libraries", { ids }),
   saveSettings: (change: SettingsChange) => request<StationSettings>("PUT", "/api/settings", change),
 
   scan: () => request<{ summary: string; scheduled: number; errors: string[] }>("POST", "/api/library/scan"),

@@ -116,7 +116,8 @@ def scan_library(
     existing = {
         row["path"]: row
         for row in conn.execute(
-            "SELECT id, path, root, size_bytes, mtime, available, probe_error, duration_s FROM media")
+            "SELECT id, path, root, size_bytes, mtime, available, probe_error, duration_s FROM media "
+            "WHERE path NOT LIKE 'jellyfin://%'")   # those are jellyfin.py's
     }
     seen: set[str] = set()
     scanned_roots: set[str] = set()
@@ -227,7 +228,8 @@ def scan_library(
                 pass
         empty = [sid for (sid,) in conn.execute(
             "SELECT id FROM series WHERE id NOT IN "
-            "(SELECT DISTINCT series_id FROM media WHERE series_id IS NOT NULL AND available = 1)")
+            "(SELECT DISTINCT series_id FROM media WHERE series_id IS NOT NULL "
+            " AND (available = 1 OR path LIKE 'jellyfin://%'))")
             if sid not in used]
         for sid in empty:
             conn.execute("UPDATE media SET series_id = NULL WHERE series_id = ?", (sid,))

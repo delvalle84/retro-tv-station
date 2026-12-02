@@ -12,13 +12,15 @@ from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db
 from station import settings as saved_settings
-from station.api import director_routes, library_routes, programming_routes
+from station.api import director_routes, jellyfin_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
 from station.api.programming_routes import tz_offset
 from station.config import Config
 from station.library import folders
+from station.library import jellyfin as jf
+from station.library.levels import LOCAL
 from station.library.probe import ProbeToolMissing
 from station.library.scanner import scan_library
 from station.playout import picture
@@ -39,9 +41,11 @@ def guide_until(now: float) -> float:
 
 
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
-               meetings: Meetings | None = None) -> FastAPI:
+               meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
-    app.include_router(library_routes.build_router(cfg))
+    jellyfin = jellyfin or jf.JellyfinSource(cfg)
+    app.include_router(library_routes.build_router(cfg, jellyfin))
+    app.include_router(jellyfin_routes.build_router(jellyfin))
     app.include_router(programming_routes.build_router(cfg))
     director = director or Director(cfg)
     notes_writer = InfoWriter(cfg.db_path, director._client_or_raise)
@@ -87,6 +91,14 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
                 report = scan_library(conn, cfg.library.paths, cfg.library.ffprobe_path)
             except ProbeToolMissing as e:
                 raise HTTPException(status_code=500, detail=str(e))
+        summary, errors = report.summary(), report.errors[:20]
+        if jellyfin.connected:   # fetched with no database connection open: the server may be slow or off
+            try:
+                summary += "; " + jf.summary(jellyfin.sync())
+            except jf.JellyfinError as e:
+                summary += f"; Jellyfin: {e}"
+                errors.append(f"Jellyfin: {e}")
+        with db.session(cfg.db_path) as conn:
             added = ScheduleGenerator(conn, cfg.schedule).ensure_horizon()
         notes = None
         if report.added and not notes_writer.state.get("running"):
@@ -96,7 +108,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
                 notes = notes_writer.start(limit=min(report.added + 5, NEW_NOTES_CAP))["total"]
             except (DirectorUnavailable, RuntimeError):
                 pass
-        return {"summary": report.summary(), "scheduled": added, "errors": report.errors[:20],
+        return {"summary": summary, "scheduled": added, "errors": errors,
                 "writing_notes_for": notes}
 
     @app.get("/api/onair/frame")
@@ -119,7 +131,8 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
     def picture_state(settings: dict) -> dict:
         with db.session(cfg.db_path) as conn:
             done, total = conn.execute(
-                "SELECT COUNT(levels_at), COUNT(*) FROM media WHERE available = 1 AND duration_s > 0").fetchone()
+                "SELECT COUNT(levels_at), COUNT(*) FROM media m WHERE available = 1 AND duration_s > 0 "
+                f"AND {LOCAL}").fetchone()
         return {"settings": settings, "defaults": picture.DEFAULTS, "live": engine is not None,
                 "auto_now": engine.picture_auto_now() if engine else None,
                 "measured": {"done": done, "total": total}}

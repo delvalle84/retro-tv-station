@@ -262,6 +262,7 @@ editing, block "hard start" times (a block currently waits for the running progr
 
 ## 10. Milestone 1 scope (implemented)
 
+- `station/library/jellyfin.py`: movies and episodes from a Jellyfin server, stored in `media` with a `jellyfin://<id>` path. The engine streams them, and `ScheduleGenerator.cover` fills in from local files when the server can't be reached.
 - `python -m station scan`: indexes the folders listed in `config/station.toml`. The folder name sets the kind:
   `commercials/`, `bumpers/` (station IDs), `shorts/`; everything else is a program.
 - `python -m station schedule`: generates/extends the schedule; `--regenerate` rebuilds future entries.

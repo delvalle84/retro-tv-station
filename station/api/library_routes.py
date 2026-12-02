@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from station import db
 from station.config import Config
+from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
 from station.library.scanner import series_id_for
 from station.library.thumbs import ensure_thumbnail
 
@@ -45,7 +46,8 @@ def _media_dict(r) -> dict:
     d["enabled"] = bool(d["enabled"])
     d["available"] = bool(d["available"])
     d["user_edited"] = bool(d["user_edited"])
-    d["filename"] = d.pop("path").replace("\\", "/").rsplit("/", 1)[-1]
+    path = d.pop("path")
+    d["filename"] = "From Jellyfin" if is_remote(path) else path.replace("\\", "/").rsplit("/", 1)[-1]
     return d
 
 
@@ -79,7 +81,7 @@ class CollectionItems(BaseModel):
     action: Literal["add", "remove"] = "add"
 
 
-def build_router(cfg: Config) -> APIRouter:
+def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     # ---- media --------------------------------------------------------------------------------
@@ -202,7 +204,15 @@ def build_router(cfg: Config) -> APIRouter:
             row = conn.execute("SELECT path, duration_s, available FROM media WHERE id = ?", (media_id,)).fetchone()
         if not row or not row["available"]:
             raise HTTPException(404)
-        path = ensure_thumbnail(cfg.thumb_dir, media_id, row["path"], row["duration_s"], cfg.library.ffmpeg_path)
+        fetch = None
+        if is_remote(row["path"]):
+            if jellyfin is None:
+                raise HTTPException(404)
+            fetch = lambda: jellyfin.client().image(row["path"])
+        try:
+            path = ensure_thumbnail(cfg.thumb_dir, media_id, row["path"], row["duration_s"], cfg.library.ffmpeg_path, fetch)
+        except JellyfinError:
+            raise HTTPException(404)
         if not path:
             raise HTTPException(404)
         return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})

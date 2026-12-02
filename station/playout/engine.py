@@ -17,6 +17,7 @@ from pathlib import Path
 
 from station import db
 from station.config import Config
+from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
 from station.playout import picture
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 from station.scheduling import timeline
@@ -30,6 +31,8 @@ TICK_S = 0.5
 DRIFT_CHECK_EVERY_S = 5.0
 SETTLE_GRACE_S = 3.0      # let a freshly loaded file start before judging it
 EARLY_END_ALLOWANCE_S = 3.0
+STALL_LIMIT_S = 15.0      # a stream stuck this long is given up on and covered from local files
+STREAM_RETRY_S = 30.0     # with nothing local to show, how often to see if Jellyfin is back
 HORIZON_CHECK_EVERY_S = 60.0
 FRAME_REFRESH_S = 15.0    # the dashboard's live frame is grabbed from the player at most this often
 _UNSET = object()
@@ -51,8 +54,13 @@ def _entry_key(entry: TimelineEntry | None) -> object:
 
 
 class PlayoutEngine:
-    def __init__(self, cfg: Config, player: Player):
+    def __init__(self, cfg: Config, player: Player, jellyfin: JellyfinSource | None = None):
         self.cfg = cfg
+        self.jellyfin = jellyfin or JellyfinSource(cfg)
+        self._generator: ScheduleGenerator | None = None
+        self._stalled_since: float | None = None
+        self._waiting_for: object = None      # the streamed entry the slate is standing in for
+        self._stream_retry_at = 0.0
         self.player = player
         self._stop = threading.Event()
         self._restart = threading.Event()
@@ -229,6 +237,7 @@ class PlayoutEngine:
         self._backoff = min(self._backoff * 2, 30.0)
 
     def _tick(self, conn, generator: ScheduleGenerator) -> None:
+        self._generator = generator
         now = time.time()
         if now - self._last_horizon_check >= HORIZON_CHECK_EVERY_S:
             self._last_horizon_check = now
@@ -250,6 +259,8 @@ class PlayoutEngine:
             self._switch(conn, entry, now)
         elif self.mode == "on_air" and entry and now - self._switched_at >= SETTLE_GRACE_S:
             self._supervise(conn, entry, now)
+        elif self._waiting_for is not None and self._waiting_for == self._current_key and now >= self._stream_retry_at:
+            self._switch(conn, entry, now)   # nothing local could fill in: is Jellyfin back?
 
     # ---- transitions --------------------------------------------------------------------------
 
@@ -260,6 +271,7 @@ class PlayoutEngine:
         self._current_key = _entry_key(entry)
         self._switched_at = now
         self._retried = False
+        self._stalled_since = None
 
         if entry is None:
             self._slate("Nothing scheduled")
@@ -267,13 +279,23 @@ class PlayoutEngine:
         if entry.is_slate:
             self._slate(None)
             return
-        if not entry.available or not entry.path or not os.path.exists(entry.path):
+        if is_remote(entry.path):
+            try:
+                stream = self.jellyfin.stream(entry.path)
+            except JellyfinError as e:
+                self._stream_failed(conn, entry, now, str(e))
+                return
+            self._waiting_for = None
+            now = time.time()   # asking took a moment; join where the clock is now
+        elif not entry.available or not entry.path or not os.path.exists(entry.path):
             self._fail(conn, entry, now, "media file not found (drive disconnected?)")
             return
+        else:
+            stream = None
 
         offset = entry.offset_at(now)
         self._set_picture_entry(entry)   # before play, so the first frame already has its correction
-        self.player.play(entry.path, offset)
+        self._play(entry, offset, stream)
         self._set_mode("on_air")
         cur = conn.execute(
             "INSERT INTO airing (schedule_entry_id, media_id, started_at, join_offset_s, status) "
@@ -285,8 +307,23 @@ class PlayoutEngine:
         joined = f" (joined {_hms(offset)} in)" if offset > 2 else ""
         self._note("info", f"ON AIR: {entry.title}{joined}")
 
+    def _play(self, entry: TimelineEntry, offset: float, stream: tuple[str, dict[str, str]] | None) -> None:
+        if stream:
+            self.player.play(stream[0], offset, headers=stream[1])
+        else:
+            self.player.play(entry.path, offset)
+
     def _supervise(self, conn, entry: TimelineEntry, now: float) -> None:
         expected = entry.offset_at(now)
+        remote = is_remote(entry.path)
+
+        if remote and self.player.is_stalled():
+            # Leave it alone while it catches up: a seek would throw away what has arrived so far.
+            self._stalled_since = self._stalled_since or now
+            if now - self._stalled_since >= STALL_LIMIT_S:
+                self._stream_failed(conn, entry, now, "the stream from Jellyfin stopped")
+            return
+        self._stalled_since = None
 
         if self.player.is_idle():
             if entry.end - now <= EARLY_END_ALLOWANCE_S:
@@ -295,10 +332,15 @@ class PlayoutEngine:
             if not self._retried:
                 self._retried = True
                 self._note("warn", f"Playback stopped ({reason}); retrying {entry.title}")
-                self.player.play(entry.path, expected)
+                try:
+                    stream = self.jellyfin.stream(entry.path) if remote else None
+                except JellyfinError as e:
+                    self._stream_failed(conn, entry, now, str(e))
+                    return
+                self._play(entry, expected, stream)
                 self._switched_at = now
                 return
-            self._fail(conn, entry, now, reason)
+            (self._stream_failed if remote else self._fail)(conn, entry, now, reason)
             return
 
         if now - self._last_drift_check >= DRIFT_CHECK_EVERY_S:
@@ -310,7 +352,26 @@ class PlayoutEngine:
                 self.drift_corrections += 1
                 self._note("warn", f"Drift {pos - expected:+.1f}s corrected on {entry.title}")
 
+    def _stream_failed(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
+        """A title from Jellyfin can't be shown. Local files take over for the rest of its time; only when there
+        are none does the stand-by card go up, and then the stream is tried again every so often."""
+        self._stream_retry_at = now + STREAM_RETRY_S
+        if self._waiting_for == self._current_key:
+            return   # still waiting; it's in the log already
+        covered = self._generator.cover(entry.id, now) if self._generator else 0
+        if covered:
+            self._record_failure(conn, entry, now, reason)
+            self._note("info", f"Filling in from local files until {time.strftime('%H:%M', time.localtime(entry.end))}")
+            self._current_key = _UNSET   # the next tick tunes to the replacement
+        else:
+            self._fail(conn, entry, now, reason)
+            self._waiting_for = self._current_key
+
     def _fail(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
+        self._record_failure(conn, entry, now, reason)
+        self._slate("Technical difficulties")
+
+    def _record_failure(self, conn, entry: TimelineEntry, now: float, reason: str) -> None:
         self._error(f"{entry.title}: {reason}")
         if self._airing_id is not None:
             self._close_airing(conn, now, "failed", reason)
@@ -321,7 +382,6 @@ class PlayoutEngine:
                 (entry.id, entry.media_id, now, now, reason),
             )
             conn.commit()
-        self._slate("Technical difficulties")
 
     def _set_picture_entry(self, entry: TimelineEntry | None) -> None:
         """Re-apply the picture for a new program (or the slate, with entry None) when Auto is on."""

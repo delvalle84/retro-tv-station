@@ -27,6 +27,7 @@ SAMPLES = 10               # frames per file, spread from 10% to 90% of the runn
 W, H = 160, 90             # frames are shrunk to this before measuring
 DARK_FRAME = 24            # a frame averaging below this luma is a fade or black leader: skipped
 BAR = 24                   # rows or columns averaging below this at the edges are letterbox bars: cropped
+LOCAL = "m.path NOT LIKE 'jellyfin://%'"   # streamed titles aren't measured
 IDLE_S = 600               # how long the worker waits before looking for new files again
 
 
@@ -94,9 +95,11 @@ def next_unmeasured(conn, skip: set[int] | frozenset = frozenset()) -> tuple | N
     row = conn.execute(
         "SELECT m.id, m.path, m.duration_s FROM schedule_entry s JOIN media m ON m.id = s.media_id "
         "WHERE s.end_ts > ? AND s.start_ts < ? AND m.levels_at IS NULL AND m.available = 1 "
+        f"AND {LOCAL} "
         f"AND m.duration_s > 0{not_skipped} ORDER BY s.start_ts LIMIT 1", (now, now + 86400)).fetchone()
     return row or conn.execute(
         "SELECT m.id, m.path, m.duration_s FROM media m WHERE m.levels_at IS NULL AND m.available = 1 "
+        f"AND {LOCAL} "
         f"AND m.duration_s > 0{not_skipped} ORDER BY m.id LIMIT 1").fetchone()
 
 

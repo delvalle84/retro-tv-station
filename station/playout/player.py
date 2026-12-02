@@ -27,8 +27,9 @@ class Player(ABC):
     def is_alive(self) -> bool: ...
 
     @abstractmethod
-    def play(self, path: str, start_s: float) -> None:
-        """Load a file and begin playback at start_s seconds."""
+    def play(self, path: str, start_s: float, headers: dict[str, str] | None = None) -> None:
+        """Load a file and begin playback at start_s seconds. A streamed title is an address plus the
+        request headers it needs."""
 
     @abstractmethod
     def show_slate(self, text: str, image: str | None = None) -> None:
@@ -45,6 +46,10 @@ class Player(ABC):
 
     @abstractmethod
     def seek(self, position_s: float) -> None: ...
+
+    def is_stalled(self) -> bool:
+        """True while a stream has run dry and is waiting for the network. Optional."""
+        return False
 
     def ensure_playing(self) -> None:
         """Undo an accidental pause. Optional."""
@@ -83,7 +88,7 @@ class SimulatedPlayer(Player):
     def is_alive(self) -> bool:
         return self._alive
 
-    def play(self, path: str, start_s: float) -> None:
+    def play(self, path: str, start_s: float, headers: dict[str, str] | None = None) -> None:
         self._loaded = (path, start_s, time.monotonic())
 
     def show_slate(self, text: str, image: str | None = None) -> None:

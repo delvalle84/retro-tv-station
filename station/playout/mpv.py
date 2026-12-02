@@ -232,8 +232,10 @@ class MpvPlayer(Player):
         reply = self.command("screenshot-to-file", path, "video")
         return reply.get("error") == "success"
 
-    def play(self, path: str, start_s: float) -> None:
+    def play(self, path: str, start_s: float, headers: dict[str, str] | None = None) -> None:
         self._last_file_error = None
+        # Over IPC rather than in the address or on the command line, so a key never reaches a log or `ps`.
+        self.set("http-header-fields", [f"{k}: {v}" for k, v in (headers or {}).items()])
         self.set("start", f"{max(0.0, start_s):.3f}")
         reply = self.command("loadfile", path, "replace")
         if reply.get("error") != "success":
@@ -263,6 +265,9 @@ class MpvPlayer(Player):
 
     def is_idle(self) -> bool:
         return bool(self.get("idle-active"))
+
+    def is_stalled(self) -> bool:
+        return bool(self.get("paused-for-cache")) or (self.position() is None and not self.is_idle())
 
     def seek(self, position_s: float) -> None:
         self.command("seek", f"{max(0.0, position_s):.3f}", "absolute+exact")

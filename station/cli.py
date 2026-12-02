@@ -98,6 +98,7 @@ def cmd_run(cfg: Config, args) -> int:
     from station.api.app import create_app
     from station.director.agent import Director
     from station.director.meetings import Meetings
+    from station.library.jellyfin import JellyfinSource
     from station.library.levels import LevelsWorker
     from station.library.probe import ProbeToolMissing
     from station.library.scanner import scan_library
@@ -117,8 +118,10 @@ def cmd_run(cfg: Config, args) -> int:
     simulate = args.simulate or cfg.playout.backend == "simulate"
     player = SimulatedPlayer() if simulate else MpvPlayer(
         cfg.playout, f"{cfg.station.name} · Channel {cfg.station.channel}", cfg.log_dir)
-    engine = PlayoutEngine(cfg, player)
+    jellyfin = JellyfinSource(cfg)
+    engine = PlayoutEngine(cfg, player, jellyfin)
     engine.start()
+    jellyfin.start()   # syncs in the background, so a server that's off can't hold up going on air
     levels = LevelsWorker(cfg.db_path, cfg.library.ffmpeg_path)   # measures picture levels for Auto
     levels.start()
     director = Director(cfg)
@@ -130,11 +133,12 @@ def cmd_run(cfg: Config, args) -> int:
     port = cfg.web.port = args.port or cfg.web.port
     log.info("Dashboard: http://localhost:%d", port)
     try:
-        uvicorn.run(create_app(cfg, engine, director, meetings), host=host, port=port, log_level="warning")
+        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
         meetings.stop()
         levels.stop()
+        jellyfin.stop()
         engine.stop()
     return 0
 
