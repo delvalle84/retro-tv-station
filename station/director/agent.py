@@ -5,14 +5,13 @@ SQLite as it happens, so the dashboard can show progress live and the conversati
 and because it makes the loop easy to test against a scripted fake model.
 
 Conversation history is stored exactly as the API returned it and replayed append-only, which is what
-preserved thinking on current Claude models requires.
+preserved thinking on current Claude models requires. Other AIs are translated in openai_style.py.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 import time
 import uuid
@@ -20,7 +19,9 @@ from typing import Any, Callable
 
 from station import db
 from station.config import Config
+from station.director.connection import AiConnection, Choice, DirectorUnavailable, describe_error
 from station.director.context import situation
+from station.director.openai_style import OpenAIStyleClient, plain
 from station.director.tools import TOOLS, ToolContext, run_tool
 
 log = logging.getLogger(__name__)
@@ -64,10 +65,6 @@ When you finish, reply in a few plain sentences: what you changed, what it will 
 you couldn't do. Write block notes as a short rationale the owner will read later."""
 
 
-class DirectorUnavailable(Exception):
-    pass
-
-
 ClientFactory = Callable[[], Any]
 
 
@@ -82,48 +79,19 @@ class Director:
         self.cfg = cfg
         self._client_factory = client_factory
         self._client: Any = None
+        self.ai = AiConnection(cfg)
         self._lock = threading.Lock()
         self._busy: str | None = None          # conversation id of the running turn
         self.last_error: dict | None = None
 
     # ---- availability -------------------------------------------------------------------------
 
-    @property
-    def local(self) -> bool:
-        return bool(self.cfg.director.base_url)
-
     def _client_or_raise(self):
-        if self._client is not None:
-            return self._client
-        d = self.cfg.director
-        if not d.enabled:
+        if not self._client_factory:
+            return self.ai.client()
+        if not self.cfg.director.enabled:
             raise DirectorUnavailable("The director is disabled in config/station.toml.")
-        if self._client_factory:
-            self._client = self._client_factory()
-            return self._client
-        try:
-            import anthropic
-        except ImportError:
-            raise DirectorUnavailable("The 'anthropic' package isn't installed (pip install anthropic).")
-        key = os.environ.get(d.api_key_env)
-        missing = DirectorUnavailable(
-            f"No Claude API credentials. Set the {d.api_key_env} environment variable and restart the station.")
-        try:
-            if self.local:
-                client = anthropic.Anthropic(api_key=key or "local", base_url=d.base_url)
-            elif key:
-                client = anthropic.Anthropic(api_key=key)
-            else:
-                client = anthropic.Anthropic()  # may resolve an `ant auth login` profile
-        except Exception:
-            raise missing
-        # The client constructs without credentials and only fails at request time, so check up front
-        # (the same conditions the SDK uses; values are never read).
-        has_credentials = bool(getattr(client, "api_key", None) or getattr(client, "auth_token", None)
-                               or getattr(client, "_token_cache", None) is not None)
-        if not has_credentials:
-            raise missing
-        self._client = client
+        self._client = self._client or self._client_factory()
         return self._client
 
     def status(self) -> dict:
@@ -132,8 +100,9 @@ class Director:
             available, reason = True, None
         except DirectorUnavailable as e:
             available, reason = False, str(e)
-        return {"available": available, "reason": reason, "model": self.cfg.director.model,
-                "effort": self.cfg.director.effort, "local": self.local, "busy": self._busy is not None,
+        choice = self.ai.choice()
+        return {"available": available, "reason": reason, "model": choice.model, "provider": choice.provider,
+                "effort": self.cfg.director.effort, "busy": self._busy is not None,
                 "busy_conversation": self._busy, "last_error": self.last_error}
 
     # ---- conversations ------------------------------------------------------------------------
@@ -171,49 +140,35 @@ class Director:
             self._run(conversation_id, text, display, max_steps)
         except Exception as e:  # the station must never be affected by the director failing
             log.exception("Director turn failed")
-            self.last_error = {"ts": time.time(), "msg": self._describe_error(e)}
+            self.last_error = {"ts": time.time(), "msg": describe_error(e)}
         finally:
             self._busy = None
             self._lock.release()
 
-    @staticmethod
-    def _describe_error(e: Exception) -> str:
-        try:
-            import anthropic
-        except ImportError:
-            return str(e)
-        if isinstance(e, anthropic.AuthenticationError):
-            return "The API key was rejected."
-        if isinstance(e, anthropic.PermissionDeniedError):
-            return "This API key can't use the configured model."
-        if isinstance(e, anthropic.NotFoundError):
-            return "Model not found; check director.model in config/station.toml."
-        if isinstance(e, anthropic.RateLimitError):
-            return "Rate limited by the API; try again in a minute."
-        if isinstance(e, anthropic.APIStatusError):
-            return f"API error {e.status_code}: {e.message}"
-        if isinstance(e, anthropic.APIConnectionError):
-            return "Couldn't reach the AI service (offline?). The station keeps broadcasting."
-        return f"{type(e).__name__}: {e}"
-
-    def _request(self, client, messages: list[dict]):
-        d = self.cfg.director
+    def _request(self, client, choice: Choice, messages: list[dict]):
+        system = SYSTEM_PROMPT.format(station=self.cfg.station.name)
+        tools = [t.definition() for t in TOOLS]
+        effort = self.cfg.director.effort
+        if isinstance(client, OpenAIStyleClient):
+            return client.create(choice.model, system, messages, tools, effort)
         kwargs: dict[str, Any] = {
-            "model": d.model,
+            "model": choice.model,
             "max_tokens": MAX_TOKENS,
-            "system": [{"type": "text", "text": SYSTEM_PROMPT.format(station=self.cfg.station.name)}],
-            "tools": [t.definition() for t in TOOLS],
-            "messages": messages,
+            "system": [{"type": "text", "text": system}],
+            "tools": tools,
+            "messages": plain(messages),
         }
-        if self.local:
+        if choice.base_url:
             return client.messages.create(**kwargs)  # local servers may not support the options below
-        kwargs["output_config"] = {"effort": d.effort}
+        kwargs["output_config"] = {"effort": effort}
         kwargs["cache_control"] = {"type": "ephemeral"}  # tools + system + history prefix is reused every step
+        if "haiku" in choice.model:
+            return client.messages.create(**kwargs)  # no server-side fallback for Haiku
         # On a safety decline the API re-runs the request on a fallback model it picks by refusal category.
         return client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kwargs)
 
     def _run(self, conversation_id: str, text: str, display: str | None = None, max_steps: int | None = None) -> None:
-        client = self._client_or_raise()
+        client, choice = self._client_or_raise(), self.ai.choice()   # this request finishes on the AI it started with
         conn = db.connect(self.cfg.db_path)
         ctx = ToolContext(conn, self.cfg)
         steps = max_steps or self.cfg.director.max_steps
@@ -227,7 +182,7 @@ class Director:
             messages.append(user)
 
             for _ in range(steps):
-                response = self._request(client, messages)
+                response = self._request(client, choice, messages)
                 assistant = {"role": "assistant", "content": [_block_dump(b) for b in response.content]}
                 usage = getattr(response, "usage", None)
                 self._store(conn, conversation_id, assistant,

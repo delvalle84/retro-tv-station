@@ -1,4 +1,4 @@
-"""Program notes: a short write-up (plot, director, cast) for each title, written by Claude.
+"""Program notes: a short write-up (plot, director, cast) for each title, written by the connected AI.
 
 The text goes into media.info and is shown with what's playing. Titles that already have info
 are skipped, so a run after new downloads only writes the new ones. Runs inside the station
@@ -16,11 +16,13 @@ import time
 from typing import Any, Callable
 
 from station import db
+from station.director.connection import DirectorUnavailable
+from station.director.openai_style import OpenAIStyleClient
 
 log = logging.getLogger(__name__)
 
 MODEL = "claude-sonnet-5-5"
-PRICE_IN, PRICE_OUT = 2.00, 10.00      # USD per million tokens for MODEL
+PRICES = {MODEL: (2.00, 10.00), "gpt-6.2-sol": (2.00, 10.00)}   # USD per million tokens, in and out; others show no cost
 PER_REQUEST = 10                       # titles per request: the instructions are sent once per request
 
 SYSTEM = """You write the short program notes a TV station shows on screen next to what's playing: \
@@ -147,8 +149,10 @@ def parse(text: str) -> list[dict]:
 class InfoWriter:
     """Runs one write job at a time in the background and keeps its progress for the API."""
 
-    def __init__(self, db_path, client_getter: Callable[[], Any]):
+    def __init__(self, db_path, client_getter: Callable[[], Any], model_getter: Callable[[], str] = lambda: MODEL):
         self.db_path = db_path
+        self._model_getter = model_getter
+        self.model = MODEL
         self._client_getter = client_getter
         self._lock = threading.Lock()
         self.state: dict = {"running": False}
@@ -156,6 +160,8 @@ class InfoWriter:
     def start(self, sample: int | None = None, limit: int | None = None, ids: list[int] | None = None,
               lookup: bool = False) -> dict:
         client = self._client_getter()          # raises if there's no API key, before anything starts
+        if lookup and isinstance(client, OpenAIStyleClient):
+            raise DirectorUnavailable("Looking episodes up on the web needs Claude.")
         if not self._lock.acquire(blocking=False):
             raise RuntimeError("Already writing program notes")
         try:
@@ -164,6 +170,7 @@ class InfoWriter:
         except Exception:
             self._lock.release()
             raise
+        self.model = self._model_getter()
         self.state = {"running": True, "mode": "lookup" if lookup else "write", "started_at": time.time(),
                       "total": len(rows), "written": 0, "low": 0, "kept": 0, "tokens_in": 0, "tokens_out": 0,
                       "web_searches": 0, "cost_usd": 0.0, "items": [], "errors": []}
@@ -186,7 +193,7 @@ class InfoWriter:
                         if lookup and (low or _META.search(info)):
                             st["kept"] += 1            # not found: keep the old note rather than a new guess
                             continue
-                        source = MODEL + (" (low confidence)" if low else " (looked up)" if lookup else "")
+                        source = self.model + (" (low confidence)" if low else " (looked up)" if lookup else "")
                         conn.execute("UPDATE media SET info = ?, info_source = ? WHERE id = ?", (info, source, mid))
                         st["written"] += 1
                         st["low"] += low
@@ -210,7 +217,8 @@ class InfoWriter:
         st["tokens_out"] += resp.usage.output_tokens
         stu = getattr(resp.usage, "server_tool_use", None)
         st["web_searches"] += (getattr(stu, "web_search_requests", 0) or 0) if stu else 0
-        st["cost_usd"] = round(st["tokens_in"] / 1e6 * PRICE_IN + st["tokens_out"] / 1e6 * PRICE_OUT
+        price_in, price_out = PRICES.get(self.model, (0, 0))
+        st["cost_usd"] = round(st["tokens_in"] / 1e6 * price_in + st["tokens_out"] / 1e6 * price_out
                                + st["web_searches"] * PRICE_SEARCH, 5)
 
     def _lookup(self, client, batch) -> list[dict] | None:
@@ -219,7 +227,7 @@ class InfoWriter:
         try:
             for _ in range(4):
                 resp = client.messages.create(
-                    model=MODEL, max_tokens=12000, system=LOOKUP_SYSTEM, messages=messages,
+                    model=self.model, max_tokens=12000, system=LOOKUP_SYSTEM, messages=messages,
                     # 3 of each wasn't always enough to get from a search to a page with the plots, and
                     # theatrical shorts need one fetch per episode page.
                     tools=[{"type": "web_search_20260209", "name": "web_search", "max_uses": 5},
@@ -248,15 +256,20 @@ class InfoWriter:
         payload = json.dumps([describe(r) for r in batch], ensure_ascii=False)
         for attempt in range(3):
             try:
-                resp = client.messages.create(
-                    model=MODEL, max_tokens=4000, system=SYSTEM,
-                    messages=[{"role": "user", "content": payload}],
+                messages = [{"role": "user", "content": payload}]
+                if isinstance(client, OpenAIStyleClient):
+                    resp = client.create(self.model, SYSTEM, messages, effort="low")
+                    text = resp.text
+                else:
                     # Plain recall, no reasoning needed: thinking off, low effort.
-                    extra_body={"thinking": {"type": "between_tools"}, "output_config": {"effort": "low"}})
+                    extra = {"extra_body": {"thinking": {"type": "between_tools"}, "output_config": {"effort": "low"}}} \
+                        if self.model == MODEL else {}
+                    resp = client.messages.create(model=self.model, max_tokens=4000, system=SYSTEM, messages=messages, **extra)
+                    text = "".join(b.text for b in resp.content if b.type == "text")
                 self._count(resp)
                 if resp.stop_reason == "refusal":
                     raise ValueError("the model declined this batch")
-                return parse("".join(b.text for b in resp.content if b.type == "text"))
+                return parse(text)
             except Exception as e:
                 msg = f"{type(e).__name__}: {e}"
                 # Retry network hiccups, rate limits and garbled replies; a rejected request won't improve.

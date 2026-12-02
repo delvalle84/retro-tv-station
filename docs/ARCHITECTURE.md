@@ -232,6 +232,8 @@ reports "offline" and the station keeps broadcasting by its rules.
 Pi it should run on the PC instead: the tool layer is the seam, and an HTTP-backed version will call the Pi's API
 rather than its database.
 
+**Other AIs.** `connection.py` holds the dashboard's choice of service, model and key (`data/ai.json`, ahead of `station.toml` and the environment). `openai_style.py` runs the same tool loop on OpenAI (Responses API) or any OpenAI-compatible service (Chat Completions), translating to and from the stored Claude-style blocks.
+
 **Local models.** `director.base_url` points the same SDK at an Anthropic-compatible local server (e.g. Ollama).
 That path is written but **not tested here**: no local model server was available.
 

@@ -4,6 +4,7 @@ import { api, type DirectorAction, type DirectorConversation, type DirectorStatu
 import { dayHm, hmsClock, relDays } from "../format";
 import { useStation } from "../station";
 import { Panel, Segmented } from "../ui";
+import { AiDrawer, useAi } from "./Ai";
 
 const SUGGESTIONS = [
   "Make tonight a 1980s science-fiction marathon.",
@@ -90,7 +91,7 @@ export function DirectorPage() {
   const open = (id: string) => { setConvId(id); save(id); };
   const now = serverNow();
 
-  if (status && !status.available) return <Setup status={status} />;
+  if (status && !status.available) return <Setup status={status} onConnected={poll} />;
 
   const items = conv?.items ?? [];
   const thinking = busy && (items.length === 0 || items[items.length - 1].type !== "assistant");
@@ -237,22 +238,18 @@ function MeetingsPanel({ busy, onOpen }: { busy: boolean; onOpen: (conversationI
   );
 }
 
-function Setup({ status }: { status: DirectorStatus }) {
+function Setup({ status, onConnected }: { status: DirectorStatus; onConnected: () => void }) {
+  const [ai] = useAi();
+  const [open, setOpen] = useState(false);
   return (
     <Panel num="01" title="Programming Director · Offline">
       <div className="setup">
-        <p className="setup-lead">{status.reason}</p>
-        <p>The station is broadcasting normally on its rules and blocks. The director is optional; it adds AI programming on top.</p>
-        <ol>
-          <li>Create an API key in the Claude Console (console.anthropic.com).</li>
-          <li>In a PowerShell window, store it for your user account (paste your key in place of the placeholder):
-            <pre className="mono">setx ANTHROPIC_API_KEY "your-key-here"</pre>
-          </li>
-          <li>Close that window, open a new one, and restart the station.</li>
-        </ol>
-        <p className="dim small">Prefer a local model? Set <span className="mono">base_url</span> and <span className="mono">model</span> under
-          <span className="mono"> [director]</span> in config/station.toml to point at an Anthropic-compatible local server.</p>
+        <p className="setup-lead">{ai && !ai.enabled ? status.reason : "Connect an AI to bring the director in."}</p>
+        <p>Ask for what you want in plain words, like "make Friday nights all monster movies", and it builds the blocks, picks the programs and explains why.</p>
+        <p>You need an API key from Claude, OpenAI or another AI service. The station broadcasts normally without one.</p>
+        {ai?.enabled && <button type="button" className="primary" onClick={() => setOpen(true)}>Connect an AI</button>}
       </div>
+      {open && ai && <AiDrawer state={ai} onClose={() => setOpen(false)} onSaved={(x) => { setOpen(false); if (x.connected) onConnected(); }} />}
     </Panel>
   );
 }

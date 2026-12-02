@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import sqlite3
 import threading
@@ -27,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from station import __version__, db
+from station import __version__, db, private_file
 from station.library.scanner import series_id_for
 
 if TYPE_CHECKING:
@@ -303,22 +302,11 @@ class JellyfinSource:
         return self.cfg.data_dir / "jellyfin.json"
 
     def _load(self) -> dict | None:
-        try:
-            d = json.loads(self._path.read_text(encoding="utf-8"))
-            return d if isinstance(d, dict) and d.get("url") and d.get("api_key") else None
-        except FileNotFoundError:
-            return None
-        except (ValueError, OSError) as e:
-            log.warning("Ignoring unreadable %s: %s", self._path, e)
-            return None
+        d = private_file.load(self._path)
+        return d if d and d.get("url") and d.get("api_key") else None
 
     def _save(self, settings: dict) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_suffix(".tmp")
-        tmp.unlink(missing_ok=True)
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
-            json.dump(settings, f, indent=1)
-        tmp.replace(self._path)
+        private_file.save(self._path, settings)
 
     @property
     def connected(self) -> bool:

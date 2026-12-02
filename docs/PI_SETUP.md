@@ -64,15 +64,10 @@ The TV should then show UHF 13. The dashboard is at **http://uhf13.local**.
 
 ## 4. Turn on the AI director (optional)
 
-```
-sudo nano /etc/uhf13.env
-```
+On the dashboard, open **Director**, choose Claude, OpenAI or another service, and paste your API key. No restart needed.
 
-Paste your key after `ANTHROPIC_API_KEY=`. Save with Ctrl+O, Enter, then exit with Ctrl+X. Then run:
-
-```
-sudo systemctl restart uhf13
-```
+If you'd rather keep a Claude key out of the dashboard, put it after `ANTHROPIC_API_KEY=` in `/etc/uhf13.env`
+(`sudo nano /etc/uhf13.env`) and run `sudo systemctl restart uhf13`.
 
 ## Handy commands
 

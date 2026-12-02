@@ -48,7 +48,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
     app.include_router(jellyfin_routes.build_router(jellyfin))
     app.include_router(programming_routes.build_router(cfg))
     director = director or Director(cfg)
-    notes_writer = InfoWriter(cfg.db_path, director._client_or_raise)
+    notes_writer = InfoWriter(cfg.db_path, director._client_or_raise, lambda: director.ai.choice().notes_model)
     app.include_router(director_routes.build_router(cfg, director, notes_writer, meetings))
 
     @app.get("/api/health")

@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { api, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
+import { AiDrawer, modelName, useAi } from "./Ai";
 import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
-type Section = "station" | "schedule" | "library";
+type Section = "station" | "schedule" | "library" | "ai";
 
 type RuleKey = Exclude<keyof StationSettings["schedule"], "slot_minutes">;
 const RULES: { key: RuleKey; label: string; unit: string; min: number; max: number; hint: string }[] = [
@@ -287,6 +288,7 @@ export function StationSettingsPanels() {
   const [rescan, setRescan] = useState(false);
   const [jellyfin, setJellyfin] = useJellyfin();
   const [jellyfinSaved, setJellyfinSaved] = useState(false);
+  const [ai, setAi] = useAi();
   useEffect(() => { api.settings().then(setSettings, () => setError(true)); }, []);
   const close = useCallback(() => setEditing(null), []);
   if (error) return <p className="dim">Couldn't load the station settings. Reload the page to try again.</p>;
@@ -345,9 +347,16 @@ export function StationSettingsPanels() {
             </div>
           )}
         </SettingsCard>
+        <SettingsCard title="AI Director" onEdit={edit("ai")} rows={[
+          { name: "service", label: "Service", value: !ai ? "…" : ai.connected ? ai.name : "Not connected" },
+          ...(ai?.connected ? [{ name: "model", label: "Model", value: modelName(ai) }] : []),
+        ]}>
+          <p className="dim small">Programs the station when you ask, plans specials, and writes the program descriptions. The station runs fine without one.</p>
+        </SettingsCard>
       </div>
       {editor && editing.section === "station" && <StationEditor {...editor} />}
       {editor && editing.section === "schedule" && <ScheduleEditor {...editor} />}
+      {editing?.section === "ai" && ai && <AiDrawer state={ai} onClose={close} onSaved={(s) => { setAi(s); close(); }} />}
       {editor && editing.section === "library" && (
         <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => setJellyfinSaved(true)} />
       )}

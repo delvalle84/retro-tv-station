@@ -170,12 +170,21 @@ export interface Block {
 
 export type BlockIn = Omit<Block, "id" | "created_by">;
 
+export type AiProvider = "claude" | "openai" | "other";
+/** Which AI the director uses. source: chosen on the dashboard, or from the station's own config and environment. */
+export interface AiState {
+  connected: boolean; reason: string | null; enabled: boolean;
+  provider: AiProvider; name: string; model: string; base_url: string | null;
+  source: "dashboard" | "config"; has_key: boolean;
+  models: Record<AiProvider, { id: string; name: string; note: string }[]>;
+}
+
 export interface DirectorStatus {
   available: boolean;
   reason: string | null;
   model: string;
+  provider: AiProvider;
   effort: string;
-  local: boolean;
   busy: boolean;
   busy_conversation: string | null;
   last_error: { ts: number; msg: string } | null;
@@ -300,6 +309,9 @@ export const api = {
     request("PATCH", `/api/collections/${id}`, { name, description }),
   deleteCollection: (id: number) => request("DELETE", `/api/collections/${id}`),
 
+  ai: () => request<AiState>("GET", "/api/director/ai"),
+  connectAi: (body: { provider: AiProvider; model: string; api_key?: string; base_url?: string }) => request<AiState>("PUT", "/api/director/ai", body),
+  disconnectAi: () => request<AiState>("DELETE", "/api/director/ai"),
   directorStatus: () => request<DirectorStatus>("GET", "/api/director/status"),
   directorSend: (text: string, conversation_id?: string | null) =>
     request<{ conversation_id: string }>("POST", "/api/director/messages", { text, conversation_id: conversation_id ?? null }),

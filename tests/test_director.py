@@ -176,7 +176,7 @@ class DirectorTests(unittest.TestCase):
         with mock.patch.dict(os.environ, clean, clear=True):
             st = Director(cfg).status()
         self.assertFalse(st["available"])
-        self.assertIn("RETROTV_TEST_NO_SUCH_KEY", st["reason"])
+        self.assertIn("No AI is connected", st["reason"])
 
 
 class ToolTests(unittest.TestCase):

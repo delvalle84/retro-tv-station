@@ -27,7 +27,7 @@ director in plain English.
 - **Programming blocks.** Recurring windows like "Saturday Morning Cartoons, 7–11 AM" drawn from
   collections, series, tags or decades.
 - **AI programming director.** Requests like *"Make Friday night a 1950s sci-fi double feature"* or
-  *"What films should I add to round out the horror collection?"* The director (Claude) builds
+  *"What films should I add to round out the horror collection?"* The director builds
   blocks and collections through a set of tools and explains each choice. It can recommend films
   you don't own yet, and it checks the library first so it never suggests something already there.
   It never touches playback timing, and the station runs normally without it.
@@ -61,7 +61,7 @@ director in plain English.
 | Playout | mpv, controlled over its JSON IPC socket (DRM output on the Pi, no desktop needed) |
 | Media probing | FFmpeg / ffprobe |
 | Dashboard | React + TypeScript, built with Vite |
-| AI director and program notes | Claude via the Anthropic Python SDK (tool use, web search) |
+| AI director and program notes | Claude (Anthropic Python SDK), OpenAI (Responses API), or any OpenAI-compatible service |
 | Hardware | Raspberry Pi 4, USB media drive, HDMI-to-RF modulator, black-and-white CRT |
 
 ## Project layout
@@ -161,11 +161,21 @@ library folder.
 
 ## Turning on the AI features (optional)
 
-1. Create an API key at console.anthropic.com.
-2. On a PC, store it for your user: `setx ANTHROPIC_API_KEY "your-key-here"`, then open a new terminal.
-   On the Pi, the installer creates `/etc/uhf13.env` (readable only by root) for the key.
-3. Restart the station. The **Director** tab comes alive, and program notes are written automatically
-   for new titles after each library scan (or on request via `POST /api/director/info`).
+On the dashboard, open **Director** (or **Settings > AI Director**), choose a service, paste your API key and pick a model.
+The station checks the key with the service before saving it, and nothing needs a restart. Program notes are then written
+automatically for new titles after each library scan.
+
+| Service | What you need |
+|---|---|
+| **Claude** | An API key from [platform.claude.com](https://platform.claude.com/settings/keys) |
+| **OpenAI** | An API key from [platform.openai.com](https://platform.openai.com/api-keys) |
+| **Other** | Any OpenAI-compatible service whose model supports tools: Google Gemini, OpenRouter, or a model on your own computer with Ollama |
+
+API use is billed by the service for what you use. A Claude or ChatGPT subscription doesn't include it.
+
+The key is kept in `data/ai.json`, readable only by the station's user, and is never sent back to a browser. Anyone who can
+open the dashboard can use the director with it, so set a spending limit at the service. You can also leave the key in the
+`ANTHROPIC_API_KEY` environment variable (`/etc/uhf13.env` on the Pi); a choice made on the dashboard comes first.
 
 Each director request typically costs a few cents; the Director page shows tokens per conversation.
 

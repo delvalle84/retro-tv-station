@@ -10,6 +10,7 @@ from station.config import Config
 from station.director.agent import Director, DirectorUnavailable, conversations, transcript
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
+from station.director.openai_style import AiError
 
 
 class MessageIn(BaseModel):
@@ -22,6 +23,13 @@ class InfoIn(BaseModel):
     limit: int | None = Field(None, ge=1, le=2000)    # next N titles without info
     ids: list[int] | None = Field(None, max_length=200)
     lookup: bool = False                               # redo vague episode notes using the web
+
+
+class AiIn(BaseModel):
+    provider: str = Field(max_length=20)
+    model: str = Field(min_length=1, max_length=200)
+    api_key: str | None = Field(None, max_length=500)     # left out: keep using the current one
+    base_url: str | None = Field(None, max_length=300)    # "other" only
 
 
 class MeetingsIn(BaseModel):
@@ -59,6 +67,27 @@ def build_router(cfg: Config, director: Director, writer: InfoWriter | None = No
         except RuntimeError as e:
             raise HTTPException(409, str(e))
 
+    # ---- which AI -----------------------------------------------------------------------------
+
+    @r.get("/ai")
+    def ai_state():
+        return director.ai.state()
+
+    @r.put("/ai")
+    def ai_connect(body: AiIn):
+        """Checked with the service before it's saved. The key goes in and never comes back out."""
+        try:
+            director.ai.connect(body.provider, body.model, body.api_key, body.base_url)
+        except AiError as e:
+            raise HTTPException(422, str(e))
+        return director.ai.state()
+
+    @r.delete("/ai")
+    def ai_disconnect():
+        """Forget the dashboard's choice and key. A key in the environment, if there is one, applies again."""
+        director.ai.forget()
+        return director.ai.state()
+
     @r.get("/status")
     def status():
         return director.status()
@@ -95,11 +124,11 @@ def build_router(cfg: Config, director: Director, writer: InfoWriter | None = No
         return [dict(x) for x in rows]
 
     # ---- program notes (media.info) -----------------------------------------------------------
-    writer = writer or InfoWriter(cfg.db_path, director._client_or_raise)
+    writer = writer or InfoWriter(cfg.db_path, director._client_or_raise, lambda: director.ai.choice().notes_model)
 
     @r.post("/info", status_code=202)
     def write_info(body: InfoIn):
-        """Have Claude write program notes for titles that don't have any yet. Billed per run."""
+        """Have the connected AI write program notes for titles that don't have any yet. Billed per run."""
         try:
             return writer.start(body.sample, body.limit, body.ids, body.lookup)
         except DirectorUnavailable as e:
