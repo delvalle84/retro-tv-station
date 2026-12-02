@@ -53,6 +53,7 @@ class PlayoutConfig:
     ipc_path: str | None = None
     fullscreen: bool = False
     drift_tolerance_s: float = 2.5
+    output: str = ""  # what a Pi with no desktop is plugged into: "hdmi" | "crt" | "composite" (see playout/screen.py)
     extra_args: list[str] = field(default_factory=list)
     standby_image: str = ""  # test card shown during "please stand by"; empty = text on black
 
@@ -134,6 +135,8 @@ def load_config(path: Path | None = None) -> Config:
         cfg.playout.standby_image = str(resolve_path(cfg.playout.standby_image))
     if cfg.playout.backend not in ("mpv", "simulate"):
         raise ValueError(f"playout.backend must be 'mpv' or 'simulate', not {cfg.playout.backend!r}")
+    if cfg.playout.output not in ("", "hdmi", "crt", "composite"):
+        raise ValueError(f"playout.output must be 'hdmi', 'crt', 'composite' or empty, not {cfg.playout.output!r}")
     if (24 * 60) % cfg.schedule.slot_minutes:
         raise ValueError("schedule.slot_minutes must divide evenly into 24 hours")
     settings.load_into(cfg)   # changes made on the dashboard's Settings page win over the file

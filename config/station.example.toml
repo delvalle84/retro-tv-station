@@ -27,6 +27,8 @@ backend = "mpv"                   # "mpv" or "simulate" (no video, for headless 
 mpv_path = "mpv"
 fullscreen = false
 drift_tolerance_s = 2.5
+output = ""                       # Raspberry Pi without a desktop: "crt" (old TV through an HDMI converter box), "hdmi"
+                                  # (modern TV) or "composite" (old TV from the Pi 4's 3.5 mm jack). Empty = an ordinary window
 extra_args = []                   # e.g. ["--screen=1"] to put the picture on a second monitor
 standby_image = ""                # test card for "please stand by", e.g. "media/standby.png" (empty = text on black)
 

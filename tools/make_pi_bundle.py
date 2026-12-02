@@ -154,7 +154,7 @@ def main(argv: list[str]) -> int:
                 count += 1
         partial.replace(bundle)
 
-    shutil.copyfile(PROJECT / "deploy" / "pi" / "install.sh", out_dir / "uhf13-install.sh")
+    shutil.copyfile(PROJECT / "deploy" / "pi" / "install-from-bundle.sh", out_dir / "uhf13-install.sh")
     print(f"bundle: {count} files, {bundle.stat().st_size / 1e6:.0f} MB -> {bundle}")
     print(f"installer: {out_dir / 'uhf13-install.sh'}")
     return 0

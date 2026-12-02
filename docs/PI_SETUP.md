@@ -1,93 +1,110 @@
-# Putting UHF 13 on the Raspberry Pi
+# Putting UHF 13 on a Raspberry Pi
 
-About 30 minutes, most of it waiting. You need the Pi 4 and its power supply, the SD card, the RETRO_TV
-library drive, a micro-HDMI cable (to a monitor, or to an HDMI-to-coax converter for the CRT), and Wi‑Fi
-(or an Ethernet cable).
+About 30 minutes, most of it waiting.
 
-## 1. Flash the SD card (on the PC)
+## What you need
 
-1. Install **Raspberry Pi Imager** from raspberrypi.com/software.
-2. Open it and choose:
-   - **Device:** Raspberry Pi 4
-   - **Operating system:** Raspberry Pi OS (other) → **Raspberry Pi OS Lite (64-bit)**.
-     "Lite" has no desktop. The station draws straight to the TV, and it boots faster.
-   - **Storage:** the **~59 GB** card. Check the size: don't pick the 953 GB RETRO_TV drive.
-3. When it asks about customisation, choose **Edit settings** and fill in:
+- A **Raspberry Pi 4 or 5** and its own power supply. Developed and run daily on a Pi 4 through an HDMI converter. Pi 5 and
+  composite support are written but haven't been tried on real hardware yet, so reports are welcome.
+- A microSD card, 16 GB or more. It will be erased.
+- Your films and shows on a **USB drive** (NTFS, exFAT or ext4), or on a [Jellyfin](https://jellyfin.org) server.
+- Wi-Fi or an Ethernet cable.
+- A way to connect the TV:
+
+| Your TV | What goes between | The installer calls it |
+|---|---|---|
+| **Old TV, with a converter box** | Micro-HDMI cable, then an HDMI-to-coax (RF) converter, or HDMI-to-composite if the TV has a yellow socket | 1, `crt` |
+| **Modern TV or monitor** | Micro-HDMI cable, straight in | 2, `hdmi` |
+| **Old TV, without a converter** (Pi 4) | A 3.5 mm to yellow, red and white cable **wired for the Raspberry Pi**. Camcorder cables look the same but often aren't. The TV needs a yellow socket | 3, `composite` |
+
+1 and 2 both use the Pi's HDMI port. The difference is the picture: an old TV gets one sized and shaped for its tube, a
+modern one gets widescreen HD. With 3, the Pi turns its HDMI ports off. A Pi 5 has no composite jack, so use a converter.
+
+A TV with only an antenna socket needs an HDMI-to-coax converter. Tune the TV to the channel set on the converter,
+usually **3 or 4**. The "13" in UHF 13 is only the station's name, and you can change it.
+
+## 1. Prepare the SD card
+
+1. Install **Raspberry Pi Imager** from [raspberrypi.com/software](https://www.raspberrypi.com/software/).
+2. Choose your Pi, then **Raspberry Pi OS (other) > Raspberry Pi OS Lite (64-bit)**. "Lite" has no desktop; the station draws
+   straight to the TV.
+3. Choose the SD card. Check its size so you don't erase another drive.
+4. In the settings it offers, fill in:
    - Hostname: `uhf13`
-   - Username and password: your choice. You'll type them when you connect, so write them down.
-   - Wi‑Fi name, password and country (US)
-   - Time zone. The schedule runs on the clock, so this matters.
-   - Services: **Enable SSH**, using your password
-4. Write. It erases the card, which is empty anyway.
-5. Afterwards, if Windows pops up **"You need to format the disk"**, click **Cancel**. That's the Linux
-   part of the card, and Windows can't read it.
+   - A username and password. You'll need them in step 3.
+   - Your Wi-Fi name and password
+   - Your time zone. The schedule runs on the clock, so this matters.
+   - Enable SSH, with password
+5. Write it. If Windows then offers to format a disk, choose **Cancel**.
 
-Then put the card back in the PC and tell Claude. It copies `uhf13-install.sh` onto the card and
-rebuilds the bundle on the drive so it has your latest changes.
+## 2. Connect everything
 
-## 2. Move the hardware
+1. If the USB drive was used in Windows, eject it there with **Safely Remove** first.
+2. Put the SD card and USB drive in the Pi. The blue USB ports are the fast ones.
+3. Connect the TV. If you use HDMI, use the port next to the power socket.
+4. Plug in the power and wait 2 minutes.
 
-1. On the PC, **Safely Remove** the RETRO_TV drive (the eject icon in the taskbar), then unplug it.
-2. On the Pi:
-   - SD card in the slot underneath.
-   - RETRO_TV drive in a **blue** USB 3 port.
-   - HDMI into the port **next to the power socket** (HDMI 0). Sound goes out of that port too.
-3. Plug in the power. Give it 2 minutes on the first boot.
+## 3. Install
 
-## 3. Install (from the PC)
-
-Open **Terminal** on the PC and connect, using the username you chose:
+On your computer, open Terminal (on Windows too) and connect, with the username you chose:
 
 ```
 ssh yourname@uhf13.local
 ```
 
-Type `yes` the first time, then your password. Nothing shows while you type it; that's normal. Then run:
+Type `yes` the first time, then your password. Nothing shows while you type it. Then paste:
 
 ```
-sudo bash /boot/firmware/uhf13-install.sh
+curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/install.sh | sudo bash
 ```
 
-What it does (5–10 minutes):
+It asks how the TV is connected and which USB drives to use. After 5 to 10 minutes the Pi restarts and the station comes on.
 
-- Installs the video player and Python.
-- Mounts the library drive at `/mnt/retro`.
-- Unpacks the station into `/opt/uhf13`, along with your database: hidden items, tags, collections and blocks.
-- Sets the station to start at power-on.
-- Sets a quiet boot: no blinking cursor or screen blanking.
-- Restarts the Pi.
+You can [read the script](../install.sh) first; its opening lines list everything it changes. USB drives are opened read-only,
+so the station can't change or delete your files.
 
-The picture goes out over HDMI at 1280×720. The Pi 4 can't play video smoothly at a 4K monitor's own
-resolution, so the station uses a lighter mode and the screen scales it up.
+## 4. Set it up from your phone
 
-The TV should then show UHF 13. The dashboard is at **http://uhf13.local**.
+Open **http://uhf13.local**. On **Settings** you can:
 
-## 4. Turn on the AI director (optional)
+- Choose media folders or connect Jellyfin.
+- Change the station's name.
+- Adjust the picture and sound while you watch the TV.
 
-On the dashboard, open **Director**, choose Claude, OpenAI or another service, and paste your API key. No restart needed.
+The first scan of a large drive takes a while.
 
-If you'd rather keep a Claude key out of the dashboard, put it after `ANTHROPIC_API_KEY=` in `/etc/uhf13.env`
-(`sudo nano /etc/uhf13.env`) and run `sudo systemctl restart uhf13`.
+To get real breaks, add old commercials and station IDs. Put them in folders named `commercials` and `bumpers` on your drive.
 
-## Handy commands
+**The dashboard has no login.** Anyone on your network can use it. Don't make it reachable from the internet.
 
-| To… | Run |
+## Later
+
+| To… | Run on the Pi |
 |---|---|
+| Update, add a USB drive, or fix a broken install | The same `curl …` line again. Your settings, library and schedule are kept |
+| Change how the TV is connected | The same line with ` -s -- --output crt` at the end (or `hdmi`, or `composite`) |
 | See what the station is doing | `journalctl -u uhf13 -f` (Ctrl+C to stop) |
-| Restart it | `sudo systemctl restart uhf13` |
-| Shut the Pi down safely | `sudo poweroff` (wait for the green light to stop, then unplug) |
+| Restart the station | `sudo systemctl restart uhf13` |
+| Shut down before unplugging | `sudo poweroff`, then wait for the green light to stop |
+| Remove it | The same line with ` -s -- --uninstall` at the end. Your files stay until you delete `/opt/uhf13` |
+
+If an update goes wrong, the version before it is in `/opt/uhf13/station.previous`.
 
 ## If something's off
 
-- **`uhf13.local` not found:** use the Pi's IP address from your router's device list. Reserving that
-  address in the router keeps it the same.
-- **No picture:** check the HDMI cable is in the port next to the power socket, and the screen is on
-  that input.
-- **Video plays slowly or jumps:** the output mode is too heavy. In `/opt/uhf13/config/station.toml`,
-  lower `--drm-mode=` (for example to `720x480@60`), then restart the station.
-- **HDMI-to-coax converter for the CRT:** set `--drm-mode=720x480@60`, which is the CRT's own
-  resolution, and restart.
-- **Picture but no sound:** sound follows the HDMI port. If you're using the second port, change
-  `vc4hdmi0` to `vc4hdmi1` in `--audio-device=…`, then restart.
-- **Undo the boot changes:** the installer saved `cmdline.txt.before-uhf13` in `/boot/firmware`.
-- **Never turn on composite** (`enable_tvout`) on a Pi 4 that uses HDMI: it switches HDMI off.
+- **`uhf13.local` not found:** use the Pi's IP address, from your router's device list.
+- **No picture on an old TV:** is it on the converter's channel (3 or 4)? Is the HDMI cable in the port next to the power
+  socket? Turn the converter and TV on first, then restart the Pi.
+- **No picture at all, and composite was chosen by mistake:** HDMI is now off. Connect with `ssh` and run the install line with
+  ` -s -- --output crt` or ` -s -- --output hdmi` at the end.
+- **Picture but no sound:** sound goes out of the same port as the picture. Check the converter's audio and the TV's volume.
+  With composite, the red and white plugs carry it.
+- **The edges of the picture are cut off:** normal on a tube TV. Adjust the screen edge margin in Settings.
+- **PAL TV, with a converter:** the station sends 720×480 at 60 Hz when the converter accepts it. If your TV needs 50 Hz, add
+  `extra_args = ["--drm-mode=720x576@50"]` under `[playout]` in `/opt/uhf13/config/station.toml` and restart the station.
+- **PAL TV, with composite:** add ` vc4.tv_norm=PAL` to the end of the single line in `/boot/firmware/cmdline.txt` and restart the Pi.
+- **Video plays slowly or jumps:** a Pi 4 can't play every file. Very large 4K files and some HEVC and AV1 ones are too much for
+  it. H.264 up to 1080p is fine.
+- **A USB drive won't open:** plug it into Windows, use **Safely Remove**, and try again.
+
+Anything set in `extra_args` in `station.toml` wins over what the station works out for itself.

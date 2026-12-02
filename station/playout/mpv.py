@@ -26,6 +26,7 @@ from collections import deque
 from pathlib import Path
 
 from station.config import PlayoutConfig
+from station.playout import screen
 from station.playout.picture import LEVELLERS
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 from station.playout.titlecard import FONT_DIR
@@ -104,7 +105,9 @@ class MpvPlayer(Player):
             "--msg-level=all=warn", "--msg-color=no",
         ]
         args.append("--fullscreen" if self.cfg.fullscreen else "--geometry=960x720")  # 4:3 like the CRT
-        return args + list(self.cfg.extra_args)
+        if self.cfg.output:
+            args += screen.mpv_args(self.cfg.output)
+        return args + list(self.cfg.extra_args)   # last, so anything set by hand wins
 
     def start(self) -> None:
         exe = self._executable()

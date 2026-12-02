@@ -10,8 +10,8 @@ guide and the library, and lets you program the station by hand or by asking an 
 director in plain English.
 
 ```
- media drive ──► Raspberry Pi 4 ──HDMI──► HDMI-to-RF modulator ──coax──► vintage black-and-white CRT
-                 (FastAPI + mpv)                (channel 13)
+ media drive ──► Raspberry Pi ──HDMI──► HDMI-to-coax converter ──coax──► vintage black-and-white CRT
+                 (FastAPI + mpv)                                         (tuned to channel 3 or 4)
                        ▲
                        └── dashboard in any browser on the network (phone, laptop)
 ```
@@ -65,7 +65,7 @@ director in plain English.
 | Media probing | FFmpeg / ffprobe |
 | Dashboard | React + TypeScript, built with Vite |
 | AI director and program notes | Claude (Anthropic Python SDK), OpenAI (Responses API), or any OpenAI-compatible service |
-| Hardware | Raspberry Pi 4, USB media drive, HDMI-to-RF modulator, black-and-white CRT |
+| Hardware | Raspberry Pi 4 or 5, USB media drive, HDMI-to-coax converter, black-and-white CRT |
 
 ## Project layout
 
@@ -78,7 +78,8 @@ station/
   scheduling/   clock-based timeline builder and blocks
   web/          built dashboard (served by the station)
 dashboard/      dashboard source (React + TypeScript)
-deploy/pi/      Raspberry Pi installer and helper scripts
+install.sh      Raspberry Pi installer
+deploy/pi/      moving a station set up on a PC to a Pi, with its library and history
 tools/          library cleanup, test media generator, Pi bundle builder
 tests/          unit tests
 docs/           architecture and Raspberry Pi setup guide
@@ -123,9 +124,17 @@ The channel number is branding. Your TV tunes to whatever your HDMI-to-coax conv
 
 ## Run it on a Raspberry Pi
 
-See [docs/PI_SETUP.md](docs/PI_SETUP.md): flash Raspberry Pi OS Lite, copy the bundle made by
-`python tools/make_pi_bundle.py <library-path>`, and run `deploy/pi/install.sh`. The station starts on
-boot as a systemd service and outputs straight to HDMI.
+On a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit):
+
+```
+curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/install.sh | sudo bash
+```
+
+It asks how the TV is connected and which USB drives hold your films, then installs the station and starts it at every
+power-on. Run it again to update. It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own
+composite jack, or a modern TV straight from HDMI. (Pi 5 and composite haven't been tried on real hardware yet.)
+
+[docs/PI_SETUP.md](docs/PI_SETUP.md) has every step, from a blank SD card on, and what to check if there's no picture.
 
 ## Using your own media
 

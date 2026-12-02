@@ -103,7 +103,7 @@ retro-tv/
 │   ├── api/                      # (5) app.py: REST API
 │   ├── web/                      # (5) dashboard static files (→ /dashboard React app in M2)
 │   └── devices/                  # (6) AirPlay, storage watchdog: M4
-├── deploy/pi/                    # systemd units, config.txt notes: M5
+├── deploy/pi/                    # moving a PC's station to a Pi (install.sh sets up a new one)
 ├── tools/make_test_media.py      # generates fake programs/commercials with FFmpeg
 ├── tests/                        # unittest, no extra deps
 └── data/                         # runtime: station.db, logs/ (git-ignored)
