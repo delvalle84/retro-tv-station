@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from station import db
+from station import backup, db
 from station.config import Config, load_config
 
 log = logging.getLogger("station")
@@ -132,6 +132,8 @@ def cmd_run(cfg: Config, args) -> int:
 
     host = cfg.web.host = args.host or cfg.web.host   # so Settings shows what is really in use
     port = cfg.web.port = args.port or cfg.web.port
+    daily = backup.Daily(cfg)
+    daily.start()
     updater = Updater(cfg)
     updater.start()
     log.info("Dashboard: http://localhost:%d", port)
@@ -140,6 +142,7 @@ def cmd_run(cfg: Config, args) -> int:
     finally:
         log.info("Signing off.")
         updater.stop()
+        daily.stop()
         meetings.stop()
         levels.stop()
         jellyfin.stop()
@@ -228,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check":
         cfg.data_dir = args.data.resolve()
     setup_logging(cfg, args.verbose)
+    if args.command == "run" and backup.apply_pending(cfg):
+        cfg = load_config(args.config)      # the backup brought its own settings
     db.init_db(cfg.db_path)
     handler = {"scan": cmd_scan, "schedule": cmd_schedule, "now": cmd_now, "run": cmd_run, "check": cmd_check}[args.command]
     return handler(cfg, args)

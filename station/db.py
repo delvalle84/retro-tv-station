@@ -186,6 +186,17 @@ def session(db_path: Path | str) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def copy(src: Path, dst: Path) -> None:
+    """A whole copy of the database, even while the station is writing to it."""
+    dst.unlink(missing_ok=True)
+    a, b = sqlite3.connect(src), sqlite3.connect(dst)
+    try:
+        a.backup(b)
+    finally:
+        a.close()
+        b.close()
+
+
 def apply_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     version = conn.execute("PRAGMA user_version").fetchone()[0] or 1

@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db
 from station import settings as saved_settings
-from station.api import director_routes, jellyfin_routes, library_routes, programming_routes
+from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
@@ -50,6 +50,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
     app.include_router(library_routes.build_router(cfg, jellyfin))
     app.include_router(jellyfin_routes.build_router(jellyfin))
     app.include_router(programming_routes.build_router(cfg))
+    app.include_router(backup_routes.build_router(cfg))
     director = director or Director(cfg)
     notes_writer = InfoWriter(cfg.db_path, director._client_or_raise, lambda: director.ai.choice().notes_model)
     app.include_router(director_routes.build_router(cfg, director, notes_writer, meetings))

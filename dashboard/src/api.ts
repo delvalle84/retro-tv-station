@@ -94,6 +94,17 @@ export interface UpdateState {
   last: { state: "trying" | "done" | "failed"; from: string; to: string; at: number } | null;
 }
 
+/** What a backup holds. missing: its library folders that aren't on this station; moved: found under another name. */
+export interface BackupSummary {
+  name: string; created: number; station: string; version: string; titles: number; blocks: number; collections: number;
+  missing: string[]; moved: { from: string; to: string }[];
+}
+export interface BackupState {
+  copies: { name: string; kind: "auto" | "before-restore"; created: number; bytes: number }[];
+  can_restart: boolean;
+  restored: { ok: boolean; at: number; error?: string; created?: number; missing?: string[] } | null;
+}
+
 export interface Guide {
   server_time: number;
   tz_offset_s: number;
@@ -264,12 +275,19 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, {
+  return answer<T>(await fetch(path, {
     method,
     cache: "no-store",
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  }));
+}
+
+async function upload<T>(path: string, file: File): Promise<T> {
+  return answer<T>(await fetch(path, { method: "POST", headers: { "Content-Type": "application/zip" }, body: file }));
+}
+
+async function answer<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = (data as { detail?: unknown }).detail;
@@ -292,6 +310,11 @@ export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
   settings: () => request<StationSettings>("GET", "/api/settings"),
+  backupUrl: "/api/backup",
+  backups: () => request<BackupState>("GET", "/api/backups"),
+  backupSummary: (name: string) => request<BackupSummary>("GET", `/api/backups/summary?name=${encodeURIComponent(name)}`),
+  uploadBackup: (file: File) => upload<BackupSummary>("/api/backups/upload", file),
+  restoreBackup: (name: string) => request<{ restarting: boolean }>("POST", "/api/backups/restore", { name }),
   updates: () => request<UpdateState>("GET", "/api/updates"),
   checkForUpdates: () => request<UpdateState>("POST", "/api/updates/check"),
   installUpdate: (version: string) => request<UpdateState>("POST", "/api/updates/install", { version }),

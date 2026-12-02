@@ -6,6 +6,7 @@ import { Panel, Segmented } from "../ui";
 import { TitleCardPanel } from "./TitleCards";
 import { StationSettingsPanels, SystemInfo } from "./StationSettings";
 import { UpdatePanel } from "./Updates";
+import { BackupPanel } from "./Backup";
 
 function DisplayPanel() {
   const [p, setP] = useState<Phosphor>(getPhosphor);
@@ -185,6 +186,7 @@ export function SettingsPage() {
       {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
       {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
       <StationSettingsPanels />
+      <BackupPanel />
     </div>
   );
 }

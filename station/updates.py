@@ -13,8 +13,6 @@ import logging
 import os
 import re
 import shutil
-import signal
-import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -24,7 +22,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-from station import SETUP, __version__, update_guard
+from station import SETUP, __version__, db, service, update_guard
 from station.config import PROJECT_ROOT, Config
 
 log = logging.getLogger(__name__)
@@ -102,16 +100,6 @@ def _run(args: list, cwd: Path, timeout: float, problem: str) -> None:
         raise UpdateError(problem)
 
 
-def _copy_db(src: Path, dst: Path) -> None:
-    dst.unlink(missing_ok=True)
-    a, b = sqlite3.connect(src), sqlite3.connect(dst)
-    try:
-        a.backup(b)               # a whole copy, even while the station is writing
-    finally:
-        a.close()
-        b.close()
-
-
 class Updater:
     def __init__(self, cfg: Config, root: Path = PROJECT_ROOT):
         self.cfg, self.root = cfg, root
@@ -163,7 +151,7 @@ class Updater:
         """Why this copy can't update itself, or None."""
         if (self.root / ".git").exists():
             return "This copy came from git. Update it with: git pull"
-        if sys.platform != "linux" or not os.environ.get("INVOCATION_ID"):
+        if not service.can_restart():
             return "This copy wasn't set up by the Raspberry Pi installer, so update it the way you installed it."
         if not os.access(self.root, os.W_OK) or Path(sys.prefix).resolve() != (self.root / ".venv").resolve():
             return "The station can't change its own files. Run the installer's line again instead."
@@ -196,7 +184,7 @@ class Updater:
         try:
             self._replace(release)
             self.step = "Restarting"
-            self._restart()               # the lock stays taken: this process is done
+            service.restart()             # the lock stays taken: this process is done
             return
         except UpdateError as e:
             self.install_error = str(e)
@@ -244,13 +232,13 @@ class Updater:
         self.step = "Trying it out"
         trial = work / "trial"
         trial.mkdir()
-        _copy_db(self.cfg.db_path, trial / "station.db")
+        db.copy(self.cfg.db_path, trial / "station.db")
         _run([python, "-m", "station", *(["--config", self.cfg.path] if self.cfg.path else []), "check", "--data", trial], src, 600,
              "The new version didn't pass its test on this station, so nothing was changed")
 
         self.step = "Installing"
         backup = self.cfg.data_dir / "station-before-update.db"
-        _copy_db(self.cfg.db_path, backup)
+        db.copy(self.cfg.db_path, backup)
         update_guard.swap(new, __version__, version, self.cfg.db_path, backup, self.root)
         for name in EXTRAS:               # not needed to run, so not worth failing for
             try:
@@ -261,11 +249,6 @@ class Updater:
             except OSError as e:
                 log.warning("Couldn't update %s: %s", name, e)
         shutil.rmtree(work, ignore_errors=True)
-
-    def _restart(self) -> None:
-        log.info("Restarting into the new version")
-        threading.Timer(20, os._exit, [0]).start()      # in case a browser holds a connection open
-        os.kill(os.getpid(), signal.SIGTERM)            # an ordinary shutdown; systemd starts the station again
 
     # ---- after a restart ----
 

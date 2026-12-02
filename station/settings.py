@@ -88,6 +88,14 @@ def _apply(cfg: Config, values: dict[str, dict[str, Any]]) -> None:
                     [resolve_path(p) for p in value] if name == "paths" else value)
 
 
+def snapshot(cfg: Config) -> dict[str, dict[str, Any]]:
+    """Every setting the dashboard can change, as it is now, except the library folders."""
+    out: dict[str, dict[str, Any]] = {}
+    for section, name in (*TEXT, *NUMBERS, ("library", "scan_on_start")):
+        out.setdefault(section, {})[name] = getattr(getattr(cfg, section), name)
+    return out
+
+
 def _path(cfg: Config) -> Path:
     return cfg.data_dir / "settings.json"
 

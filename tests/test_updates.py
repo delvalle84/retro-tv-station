@@ -53,7 +53,7 @@ class UpdateTest(unittest.TestCase):
             if args[0] == "cp":
                 Path(args[3]).mkdir()
                 (Path(args[3]) / "which").write_text("new")
-        for patch in (mock.patch.object(updates, "_run", run), mock.patch.object(self.up, "_restart"),
+        for patch in (mock.patch.object(updates, "_run", run), mock.patch.object(updates.service, "restart"),
                       mock.patch.object(self.up, "blocked", lambda: None)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -116,7 +116,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual([a[3] for a in self.ran], ["check"])
         self.assertEqual(update_guard.read(self.root)["state"], "trying")
         self.assertFalse((self.root / ".update").exists())
-        self.up._restart.assert_called_once()
+        updates.service.restart.assert_called_once()
 
     def test_different_packages_get_their_own_copy(self):
         self.offer(data=release(requirements="fastapi\nnewthing\n"))
@@ -129,7 +129,7 @@ class UpdateTest(unittest.TestCase):
         self.assertRegex(self.up.install_error or "", message)
         self.assertEqual((self.text("station/cli.py"), self.up.step, update_guard.read(self.root)), ("old", None, {}))
         self.assertFalse((self.root / ".update").exists())
-        self.up._restart.assert_not_called()
+        updates.service.restart.assert_not_called()
         self.assertTrue(self.up._lock.acquire(blocking=False))          # it can be tried again
 
     def test_a_version_that_fails_its_test_changes_nothing(self):
