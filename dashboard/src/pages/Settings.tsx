@@ -44,6 +44,11 @@ function PicturePanel() {
   const timer = useRef<number>();
   const pending = useRef<Partial<Picture>>({});
   useEffect(() => { api.picture().then((s) => { setState(s); setDraft(s.settings); }); }, []);
+  // The getting-started list links straight here.
+  const ready = !!state;
+  useEffect(() => {
+    if (ready && window.location.hash.includes("show=picture")) document.getElementById("settings-picture")?.scrollIntoView();
+  }, [ready]);
   // Keep "what Auto is doing now" and the measuring progress current; leave the controls alone.
   useEffect(() => {
     const id = window.setInterval(() => api.picture().then((s) => setState((old) => old && { ...s, settings: old.settings })), 10000);
@@ -181,7 +186,7 @@ export function SettingsPage() {
           <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>Restart player</button>
         </div>
       </Panel>
-      <PicturePanel />
+      <div id="settings-picture"><PicturePanel /></div>
       <TitleCardPanel />
       {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
       {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}

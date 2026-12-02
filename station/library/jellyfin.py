@@ -31,6 +31,7 @@ from station.library.scanner import series_id_for
 
 if TYPE_CHECKING:
     from station.config import Config
+from station.scheduling.generator import ScheduleGenerator
 
 log = logging.getLogger(__name__)
 
@@ -383,6 +384,8 @@ class JellyfinSource:
                 raise
             with db.session(self.cfg.db_path) as conn:
                 counts = store(conn, by_library)
+                if counts["added"]:          # the first titles of a new station go straight on the air
+                    ScheduleGenerator(conn, self.cfg.schedule).replace_stand_by()
             self.error, self.last_sync, self.pending = None, time.time(), counts["pending"]
             log.info("Jellyfin sync: %s", counts)
             return counts

@@ -10,7 +10,7 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from station import __version__, db
+from station import __version__, db, welcome
 from station import settings as saved_settings
 from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
@@ -22,7 +22,7 @@ from station.library import folders
 from station.library import jellyfin as jf
 from station.library.levels import LOCAL
 from station.library.probe import ProbeToolMissing
-from station.library.scanner import scan_library
+from station.library.scan_job import LibraryScan, ScanBusy
 from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.scheduling import timeline
@@ -43,10 +43,11 @@ def guide_until(now: float) -> float:
 
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
                meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None,
-               updater: Updater | None = None) -> FastAPI:
+               updater: Updater | None = None, library_scan: LibraryScan | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
     jellyfin = jellyfin or jf.JellyfinSource(cfg)
     updater = updater or Updater(cfg)
+    library_scan = library_scan or LibraryScan(cfg, jellyfin)
     app.include_router(library_routes.build_router(cfg, jellyfin))
     app.include_router(jellyfin_routes.build_router(jellyfin))
     app.include_router(programming_routes.build_router(cfg))
@@ -87,34 +88,52 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "library": {"counts": library, "unavailable": unavailable},
             "schedule": {"coverage_end": coverage_end},
             "update": updater.available,
+            "scan": library_scan.state(),
+            "welcome": welcome.state(cfg),
         }
+
+    def write_notes(added: int) -> int | None:
+        """New downloads get program notes in the background (a cent or so each). Capped so a scan
+        that finds a whole new drive doesn't start a big bill on its own."""
+        if notes_writer.state.get("running"):
+            return None
+        try:
+            return notes_writer.start(limit=min(added + 5, NEW_NOTES_CAP))["total"]
+        except (DirectorUnavailable, RuntimeError):
+            return None
+
+    library_scan.on_added = write_notes
 
     @app.post("/api/library/scan")
     def scan():
-        with db.session(cfg.db_path) as conn:
-            try:
-                report = scan_library(conn, cfg.library.paths, cfg.library.ffprobe_path)
-            except ProbeToolMissing as e:
-                raise HTTPException(status_code=500, detail=str(e))
-        summary, errors = report.summary(), report.errors[:20]
-        if jellyfin.connected:   # fetched with no database connection open: the server may be slow or off
-            try:
-                summary += "; " + jf.summary(jellyfin.sync())
-            except jf.JellyfinError as e:
-                summary += f"; Jellyfin: {e}"
-                errors.append(f"Jellyfin: {e}")
-        with db.session(cfg.db_path) as conn:
-            added = ScheduleGenerator(conn, cfg.schedule).ensure_horizon()
-        notes = None
-        if report.added and not notes_writer.state.get("running"):
-            # New downloads get program notes in the background (a cent or so each). Capped so a scan
-            # that finds a whole new drive doesn't start a big bill on its own.
-            try:
-                notes = notes_writer.start(limit=min(report.added + 5, NEW_NOTES_CAP))["total"]
-            except (DirectorUnavailable, RuntimeError):
-                pass
-        return {"summary": summary, "scheduled": added, "errors": errors,
-                "writing_notes_for": notes}
+        """Look for new files and answer when it's done."""
+        try:
+            return library_scan.run()
+        except ScanBusy as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except ProbeToolMissing as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @app.post("/api/library/scan/start", status_code=202)
+    def start_scan():
+        """The same in the background; /api/status has its progress. Fine to call while one is running."""
+        try:
+            library_scan.start()
+        except ScanBusy:
+            pass
+        return library_scan.state()
+
+    @app.put("/api/welcome")
+    def change_welcome(done: str | None = Body(None), open: bool | None = Body(None)):
+        """Tick a step of the getting-started list, or put the list away."""
+        try:
+            if done is not None:
+                welcome.tick(cfg, done)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        if open is False:
+            welcome.close(cfg)
+        return {"welcome": welcome.state(cfg)}
 
     @app.get("/api/onair/frame")
     def onair_frame():

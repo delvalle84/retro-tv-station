@@ -82,6 +82,8 @@ export interface Status {
   library: { counts: Partial<Record<Kind, number>>; unavailable: number };
   schedule: { coverage_end: number | null };
   update: string | null;   // a newer version that can be installed
+  scan: { running: boolean; read: number; error: string | null; finished: number | null };   // looking for new files
+  welcome: { done: string[] } | null;   // the getting-started list, until it's put away
 }
 
 export interface UpdateState {
@@ -310,6 +312,8 @@ export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
   settings: () => request<StationSettings>("GET", "/api/settings"),
+  startScan: () => request<Status["scan"]>("POST", "/api/library/scan/start"),
+  welcome: (change: { done?: string; open?: false }) => request<{ welcome: Status["welcome"] }>("PUT", "/api/welcome", change),
   backupUrl: "/api/backup",
   backups: () => request<BackupState>("GET", "/api/backups"),
   backupSummary: (name: string) => request<BackupSummary>("GET", `/api/backups/summary?name=${encodeURIComponent(name)}`),

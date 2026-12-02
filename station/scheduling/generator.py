@@ -143,6 +143,19 @@ class ScheduleGenerator:
             self.conn.commit()
             return self.extend(self.clock() + self.cfg.horizon_hours * 3600)
 
+    def replace_stand_by(self) -> int:
+        """When there are programs to show but only "please stand by" ahead, as after the first films are added, schedule
+        them from the current half hour on, so the first one is on at once. Returns how many entries were added."""
+        with _write_lock:
+            now = self.clock()
+            ready = self.conn.execute("SELECT 1 FROM media WHERE kind = 'program' AND available = 1 AND enabled = 1 AND duration_s > 0 LIMIT 1").fetchone()
+            ahead = {r[0] for r in self.conn.execute("SELECT DISTINCT kind FROM schedule_entry WHERE end_ts > ?", (now,))}
+            if not ready or "slate" not in ahead or "program" in ahead:
+                return 0
+            self.conn.execute("DELETE FROM schedule_entry WHERE locked = 0 AND end_ts > ?", (floor_to_slot(now, self.cfg.slot_s),))
+            self.conn.commit()
+            return self.extend(now + self.cfg.horizon_hours * 3600)
+
     def place_override(self, media_id: int, start: float, reason: str = "Manual override",
                        source: str = "manual") -> int:
         """Schedule media at an exact time as a locked entry and re-plan around it. Returns the entry id."""

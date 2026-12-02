@@ -3,6 +3,7 @@
 // compact strip underneath, and the station's health and log come last (with a banner up top if something
 // needs attention). During an ad break the hero shows the program coming back, not the commercial. BoardShell frames every section under /board with a light top bar;
 // the other sections are the regular console pages, restyled light by theme-board.css.
+import { Welcome } from "./Welcome";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
@@ -150,8 +151,11 @@ export function BlockBoard() {
   const pct = length > 0 ? (elapsed / length) * 100 : 0;
 
 
+  // A station with nothing to show yet has only the getting-started list.
+  if (status?.welcome && !status.library.counts.program) return <div className="bb-body"><Welcome /></div>;
   return (
     <div className={`bb-body is-${air}`}>
+        <Welcome />
         <HealthBanner />
 
         {/* 1. What's on now (or, during a break, the program coming back) */}

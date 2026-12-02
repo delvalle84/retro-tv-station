@@ -2,7 +2,7 @@
 // Cards show the current values; clicking one opens its form in the drawer, as on Blocks and Library.
 // Playback, network and storage are shown but stay in config/station.toml (see station/settings.py).
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings } from "../api";
+import { api, type AiState, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
 import { AiDrawer, modelName, useAi } from "./Ai";
@@ -10,7 +10,7 @@ import { CheckForUpdates } from "./Updates";
 import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "./Jellyfin";
 
 const SLOTS = [10, 15, 20, 30, 60];
-type Section = "station" | "schedule" | "library" | "ai";
+export type Section = "station" | "schedule" | "library" | "ai";
 
 type RuleKey = Exclude<keyof StationSettings["schedule"], "slot_minutes">;
 const RULES: { key: RuleKey; label: string; unit: string; min: number; max: number; hint: string }[] = [
@@ -224,6 +224,21 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...dra
                        onState={(s) => { onJellyfin(s); setChosen(null); }} />
     </SettingsDrawer>
   );
+}
+
+/** One section's form on its own, for the getting-started list. */
+export function SetupDrawer({ section, ai, onClose, onSaved, onAi }: {
+  section: Section; ai: AiState | null; onClose: () => void; onSaved: (section: Section) => void; onAi: (s: AiState) => void;
+}) {
+  const [settings, setSettings] = useState<StationSettings | null>(null);
+  const [jellyfin, setJellyfin] = useJellyfin();
+  useEffect(() => { api.settings().then(setSettings, () => undefined); }, []);
+  if (section === "ai") return ai && <AiDrawer state={ai} onClose={onClose} onSaved={(s) => { onAi(s); onSaved(section); }} />;
+  if (!settings) return null;
+  const editor = { settings, focus: null, onClose, onSaved: () => onSaved(section) };
+  if (section === "station") return <StationEditor {...editor} />;
+  if (section === "schedule") return <ScheduleEditor {...editor} />;
+  return <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => undefined} />;
 }
 
 /* ---------- Cards ---------- */

@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from station import backup, db
+from station import backup, db, welcome
 from station.config import Config, load_config
 
 log = logging.getLogger("station")
@@ -101,6 +101,7 @@ def cmd_run(cfg: Config, args) -> int:
     from station.library.jellyfin import JellyfinSource
     from station.library.levels import LevelsWorker
     from station.library.probe import ProbeToolMissing
+    from station.library.scan_job import LibraryScan
     from station.library.scanner import scan_library
     from station.playout.engine import PlayoutEngine
     from station.playout.mpv import MpvPlayer
@@ -108,8 +109,12 @@ def cmd_run(cfg: Config, args) -> int:
     from station.scheduling.generator import ScheduleGenerator
     from station.updates import Updater
 
+    welcome.at_startup(cfg)
+    want_scan = cfg.library.scan_on_start and not args.no_scan
     with db.session(cfg.db_path) as conn:
-        if cfg.library.scan_on_start and not args.no_scan:
+        # The first scan of a big drive takes a while, so it runs once the dashboard is up to show it.
+        first_scan = want_scan and conn.execute("SELECT 1 FROM media LIMIT 1").fetchone() is None
+        if want_scan and not first_scan:
             try:
                 scan_library(conn, cfg.library.paths, cfg.library.ffprobe_path)
             except ProbeToolMissing as e:
@@ -123,6 +128,9 @@ def cmd_run(cfg: Config, args) -> int:
     engine = PlayoutEngine(cfg, player, jellyfin)
     engine.start()
     jellyfin.start()   # syncs in the background, so a server that's off can't hold up going on air
+    library_scan = LibraryScan(cfg, jellyfin)
+    if first_scan:
+        library_scan.start()
     levels = LevelsWorker(cfg.db_path, cfg.library.ffmpeg_path)   # measures picture levels for Auto
     levels.start()
     director = Director(cfg)
@@ -138,7 +146,7 @@ def cmd_run(cfg: Config, args) -> int:
     updater.start()
     log.info("Dashboard: http://localhost:%d", port)
     try:
-        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin, updater), host=host, port=port, log_level="warning")
+        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin, updater, library_scan), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
         updater.stop()

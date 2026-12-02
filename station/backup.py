@@ -22,7 +22,7 @@ import time
 import zipfile
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
-from station import __version__, db, settings
+from station import __version__, db, settings, welcome
 from station.config import Config
 from station.library import folders
 from station.scheduling.generator import ScheduleGenerator
@@ -373,6 +373,7 @@ def _apply(cfg: Config) -> None:
             else:
                 (cfg.data_dir / name).unlink(missing_ok=True)
     shutil.rmtree(cfg.thumb_dir, ignore_errors=True)  # named by title number, which can differ; made again as they're needed
+    welcome.close(cfg)                                # it has been set up already
     _save_json(_result(cfg), {"ok": True, "at": time.time(), "created": m["created"], "missing": missing})
     log.info("Restored the backup of %s (%s)", time.strftime("%Y-%m-%d %H:%M", time.localtime(m["created"])), m["counts"])
 

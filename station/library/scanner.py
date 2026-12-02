@@ -159,6 +159,10 @@ def scan_library(
                 report.unchanged += 1
                 continue
 
+            # Reading a file can take a second. Nothing else could write to the database meanwhile if this were left open.
+            if conn.in_transaction:
+                conn.commit()
+                pending = 0
             if on_progress:
                 on_progress(key)
             try:

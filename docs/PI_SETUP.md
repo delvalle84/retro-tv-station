@@ -65,13 +65,11 @@ so the station can't change or delete your files.
 
 ## 4. Set it up from your phone
 
-Open **http://uhf13.local**. On **Settings** you can:
+Open **http://uhf13.local**. A short list takes you through it: your films, the station's name, the picture on your TV and, if you
+like, commercials and an AI director. Only the films are needed, and everything on it is in **Settings** too.
 
-- Choose media folders or connect Jellyfin.
-- Change the station's name.
-- Adjust the picture and sound while you watch the TV.
-
-The first scan of a large drive takes a while.
+The station goes on the air within a minute of finding its first films. Reading a large drive for the first time can take 15 minutes
+or more, and the rest of your library joins the schedule when that's done.
 
 To get real breaks, add old commercials and station IDs. Put them in folders named `commercials` and `bumpers` on your drive.
 
