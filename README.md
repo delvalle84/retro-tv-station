@@ -40,6 +40,8 @@ director in plain English.
 - **Title cards, if you want them.** What's on and what's next as a program starts, and what's coming up during breaks, in four period styles
   from a late-movie card to a line of the TV listings.
 - **Backup and restore.** Everything you set up, in one small file from the Settings page. Restoring it on a new SD card finds your library again.
+- **Off the air at night, if you like.** The station says good night, shows a test pattern, static or a dark screen, and says good
+  morning before the first program. Three original test patterns are drawn with your station's own name.
 - **Library tools.** Turns messy download names into clean titles, years and series/episode numbers.
   Every rename stays in its folder and writes an undo file.
 
@@ -146,6 +148,7 @@ Set your folders on the dashboard's Settings page, or as `library.paths` in `con
 | `commercials/`, `ads/` | commercial |
 | `bumpers/`, `idents/`, `station-ids/`, `interstitials/` | station ID (placed right before :00 / :30) |
 | `shorts/` | short subject (fills long breaks) |
+| `signoff/`, `signon/` | film that signs the station off or on at night, instead of the card |
 | anything else | program (starts on :00 / :30) |
 
 Programs named like `Show - S01E02 - Title`, `Show 1x02` or `Show - Episode 2`, or stored in

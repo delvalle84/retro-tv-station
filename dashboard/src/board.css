@@ -222,7 +222,7 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
 }
 .bb-live--live .bb-dot { animation: bb-pulse 2s ease-in-out infinite; }
 /* Not live: grey when the board can't tell (no link) or the station is on stand by, red when it's off air. */
-.bb-live--lost, .bb-live--standby { background: var(--bb-chip); color: var(--bb-ink-2); }
+.bb-live--lost, .bb-live--standby, .bb-live--night { background: var(--bb-chip); color: var(--bb-ink-2); }
 .bb-live--off { background: var(--bb-red); color: #fff; }
 .bb-body:not(.is-live) .bb-progress { opacity: 0.5; }
 .bb-body:not(.is-live) .bb-progress__bar span,

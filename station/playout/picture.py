@@ -13,6 +13,7 @@ import logging
 import math
 from pathlib import Path
 
+from station.playout.night import PATTERNS, SHOWS
 from station.playout.titlecard import STYLES
 
 log = logging.getLogger(__name__)
@@ -37,8 +38,10 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     "title_card": (0, 0, 1),        # show what's on, and what's next, as a program starts (titlecard.py)
     # A full screen of the next few programs, in place of stand-by, during breaks: 0 = never, 1 = most of the time, 2 = always.
     "coming_up": (0, 0, 2),
+    "night_sound": (0, 0, 1),       # a quiet tone with the test pattern, and a hiss with the static, while off the air
 }
-CHOICES = {"title_card_style": tuple(STYLES)}   # the first is the default
+# The first is the default.
+CHOICES = {"title_card_style": tuple(STYLES), "night_show": SHOWS, "night_pattern": tuple(PATTERNS)}
 FILLS = (0.0, 0.5, 1.0)
 
 # FFmpeg's dynaudnorm follows the level over a few seconds (f = step in ms, g = how many steps it looks across), so
@@ -50,7 +53,7 @@ LEVELLERS = {
     1: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=500:g=31:p=0.71:m=6:r=0.12:t=0.01]",
     2: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=300:g=15:p=0.71:m=15:r=0.16:t=0.005]",
 }
-SWITCHES = ("black_and_white", "auto", "title_card")
+SWITCHES = ("black_and_white", "auto", "title_card", "night_sound")
 DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()} | {k: v[0] for k, v in CHOICES.items()}
 
 # Automatic adjustment. It aims every program at the same picture, but only part of the way

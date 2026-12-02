@@ -46,6 +46,7 @@ function useHashRoute(): RouteId {
 
 const MODE_LABEL: Record<string, [string, string]> = {
   on_air: ["ON AIR", "Broadcasting"], slate: ["STAND BY", "Slate on air"],
+  off_air: ["SIGNED OFF", "Off the air until morning"],
   starting: ["STARTING", "Playout engine"], recovering: ["RECOVERING", "Restarting player"],
   offline: ["OFFLINE", "Player unavailable"], nolink: ["NO LINK", "Station unreachable"],
 };

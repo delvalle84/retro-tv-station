@@ -69,7 +69,7 @@ def _row(r: sqlite3.Row) -> TimelineEntry:
     return TimelineEntry(
         id=r["id"], start=r["start_ts"], end=r["end_ts"], kind=r["kind"], media_id=r["media_id"],
         in_point=r["in_point_s"], block=r["block"],
-        title=r["title"] if has_media else "Please Stand By",
+        title=r["title"] if has_media else "Off the Air" if r["kind"] == "off_air" else "Please Stand By",
         path=r["path"], media_duration=r["duration_s"], available=bool(r["available"]) if has_media else True,
         width=r["width"], height=r["height"], video_codec=r["video_codec"], audio_codec=r["audio_codec"],
         locked=bool(r["locked"]), source=r["source"], reason=r["reason"], year=r["year"],

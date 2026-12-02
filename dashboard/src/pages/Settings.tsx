@@ -6,6 +6,7 @@ import { Panel, Segmented } from "../ui";
 import { TitleCardPanel } from "./TitleCards";
 import { StationSettingsPanels, SystemInfo } from "./StationSettings";
 import { UpdatePanel } from "./Updates";
+import { NightPanel } from "./Night";
 import { BackupPanel } from "./Backup";
 
 function DisplayPanel() {
@@ -68,8 +69,8 @@ function PicturePanel() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(send, delay);   // sliders: send once dragging pauses
   };
-  // Title cards have their own panel and aren't part of this one's reset.
-  const { title_card: _on, title_card_style: _style, coming_up: _board, ...defaults } = state.defaults;
+  // Title cards and the night have their own panels and aren't part of this one's reset.
+  const { title_card: _on, title_card_style: _style, coming_up: _board, night_show: _show, night_pattern: _pattern, night_sound: _sound, ...defaults } = state.defaults;
   const isDefault = (Object.keys(defaults) as (keyof typeof defaults)[]).every((k) => draft[k] === defaults[k]);
 
   return (
@@ -188,6 +189,7 @@ export function SettingsPage() {
       </Panel>
       <div id="settings-picture"><PicturePanel /></div>
       <TitleCardPanel />
+      <NightPanel />
       {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
       {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
       <StationSettingsPanels />

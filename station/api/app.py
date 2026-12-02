@@ -178,6 +178,17 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             raise HTTPException(status_code=409, detail=str(e))
         return {"ok": True}
 
+    @app.post("/api/picture/night")
+    def show_night(what: str = Body(..., embed=True)):
+        """Show the goodnight card or the test pattern on the TV for a few seconds."""
+        if engine is None:
+            raise HTTPException(status_code=409, detail="The station isn't running")
+        try:
+            engine.show_night_now(what)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        return {"ok": True}
+
     @app.put("/api/picture/program")
     def put_program_fill(fill: float | None = Body(None, embed=True, ge=0, le=1)):
         """How the program on air fits the screen, remembered for it (or its whole series). null = the station's setting."""

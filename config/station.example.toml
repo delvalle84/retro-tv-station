@@ -21,6 +21,7 @@ slot_minutes = 30                 # programs start on these boundaries
 horizon_hours = 48                # how far ahead to keep the schedule filled (use 168 on the Pi)
 program_cooldown_hours = 72       # avoid repeating a program within this window
 filler_cooldown_minutes = 90      # avoid repeating a commercial/ID within this window
+sign_off = false                  # off the air at night; the hours and the rest are easier to set on the Settings page
 
 [playout]
 backend = "mpv"                   # "mpv" or "simulate" (no video, for headless testing)

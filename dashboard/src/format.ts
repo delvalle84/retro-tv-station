@@ -83,5 +83,5 @@ export function episodeLabel(e: { season: number | null; episode: number | null 
 
 export const KIND_LABEL: Record<string, string> = {
   program: "Program", short: "Short Subject", commercial: "Commercial",
-  bumper: "Station ID", slate: "Stand By",
+  bumper: "Station ID", slate: "Stand By", off_air: "Off the air",
 };

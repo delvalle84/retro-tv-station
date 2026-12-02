@@ -34,6 +34,8 @@ KIND_BY_FOLDER = {
     "trailers": "commercial", "trailer": "commercial", "promos": "commercial", "promo": "commercial",
     "bumpers": "bumper", "bumper": "bumper", "idents": "bumper", "station-ids": "bumper",
     "interstitials": "bumper",
+    # Shown only as the station goes off the air and comes back (scheduling/signoff.py).
+    "signoff": "bumper", "sign-off": "bumper", "sign off": "bumper", "signon": "bumper", "sign-on": "bumper", "sign on": "bumper",
     "shorts": "short", "short": "short",
 }
 

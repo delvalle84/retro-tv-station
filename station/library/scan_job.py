@@ -15,7 +15,6 @@ from station import db
 from station.config import Config
 from station.library.probe import ProbeToolMissing
 from station.library.scanner import ScanReport, scan_library
-from station.scheduling import timeline
 from station.scheduling.generator import ScheduleGenerator
 
 if TYPE_CHECKING:
@@ -111,9 +110,7 @@ class LibraryScan:
         with db.session(self.cfg.db_path) as conn:
             generator = ScheduleGenerator(conn, self.cfg.schedule)
             if on_air:               # it was scheduled from the first few; what's on now stays
-                now = time.time()
-                current = timeline.entry_at(conn, now)
-                added = generator.regenerate_from(current.end if current else now)
+                added = generator.rebuild()
             else:
                 added = generator.replace_stand_by() or generator.ensure_horizon()
         return {"summary": summary, "scheduled": added, "errors": errors, "writing_notes_for": self.on_added(report.added) if report.added else None}

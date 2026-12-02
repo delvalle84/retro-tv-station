@@ -484,9 +484,7 @@ def remove_schedule_entry(ctx: ToolContext, inp: dict):
 
 def rebuild_schedule(ctx: ToolContext, _: dict):
     ctx.conn.commit()
-    now = time.time()
-    current = timeline.entry_at(ctx.conn, now)
-    n = ctx.generator.regenerate_from(current.end if current else now)
+    n = ctx.generator.rebuild()
     ctx.needs_rebuild = False
     return {"entries_scheduled": n, "note": "Everything after the current program was re-planned; locked entries kept."}, \
         f"Rebuilt the schedule ({n} entries)"

@@ -739,6 +739,9 @@ button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .backup-lead { margin: 0 0 var(--s16); }
 .backup-facts { display: flex; flex-direction: column; gap: var(--s16); margin: 0 0 var(--s24); }
 .backup-facts dd { margin: var(--s4) 0 0; }
+.night-hours { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 0 var(--s16); max-width: 560px; }
+.night-hours input { width: 100%; }
+.g-item.off-air { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); color: var(--dim); box-shadow: none; }
 .setting-next { margin-top: var(--s16); padding-top: var(--s16); border-top: 1px solid var(--line); }
 .setting-next p { margin: 0 0 var(--s8); }
 .folder-paths, .folder-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); }

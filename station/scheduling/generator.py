@@ -36,6 +36,7 @@ from datetime import datetime
 from typing import Callable, Sequence
 
 from station.config import ScheduleConfig
+from station.scheduling import signoff
 from station.scheduling.blocks import BlockTemplate, active_block, load_blocks
 from station.scheduling.clock import EPSILON, daypart, floor_to_slot, is_on_boundary, next_boundary
 
@@ -95,6 +96,8 @@ class _Context:
     collection_names: dict[int, str]
     last: dict[int, float]                        # media_id -> last aired/scheduled
     locked: list[tuple[float, float]] = field(default_factory=list)
+    sign_off: list[Candidate] = field(default_factory=list)      # films for signing off and on
+    sign_on: list[Candidate] = field(default_factory=list)
 
     def series_last(self, sid: int) -> float:
         return max((self.last.get(e.id, -math.inf) for e in self.sequential_series.get(sid, [])), default=-math.inf)
@@ -155,6 +158,21 @@ class ScheduleGenerator:
             self.conn.execute("DELETE FROM schedule_entry WHERE locked = 0 AND end_ts > ?", (floor_to_slot(now, self.cfg.slot_s),))
             self.conn.commit()
             return self.extend(now + self.cfg.horizon_hours * 3600)
+
+    def rebuild(self) -> int:
+        """Plan everything after the current program again. Off-air time isn't a program: it's planned again from now."""
+        with _write_lock:
+            now = self.clock()
+            row = self.conn.execute("SELECT id, kind, end_ts FROM schedule_entry WHERE start_ts <= ? AND end_ts > ? ORDER BY start_ts DESC LIMIT 1",
+                                    (now, now)).fetchone()
+            if row is None:
+                return self.regenerate_from(now)
+            if row["kind"] != signoff.KIND:
+                return self.regenerate_from(row["end_ts"])
+            if signoff.back_at(now, self.cfg) == row["end_ts"]:
+                return self.regenerate_from(row["end_ts"])       # the same night: leave it as it is
+            self.conn.execute("UPDATE schedule_entry SET end_ts = ? WHERE id = ?", (now, row["id"]))
+            return self.regenerate_from(now)
 
     def place_override(self, media_id: int, start: float, reason: str = "Manual override",
                        source: str = "manual") -> int:
@@ -260,6 +278,12 @@ class ScheduleGenerator:
                 continue
             limit = nxt_locked[0] if nxt_locked else math.inf
 
+            back = signoff.back_at(t, self.cfg)
+            if back is not None:
+                out += self._off_air(t, min(back, limit), back, resumed=bool(out) and out[-1].kind == signoff.KIND, ctx=ctx, rng=rng)
+                t = min(back, limit)
+                continue
+
             if not is_on_boundary(t, slot):
                 boundary = min(next_boundary(t, slot), limit)
                 out += self._fill_break(t, boundary, ctx, rng)
@@ -279,6 +303,22 @@ class ScheduleGenerator:
             t += program.duration
             t = self._stack_short_episodes(program, t, min(next_boundary(t - EPSILON, slot), limit), label, ctx, out)
 
+        return out
+
+    def _off_air(self, start: float, end: float, back: float, resumed: bool, ctx: _Context, rng: random.Random) -> list[PlannedEntry]:
+        """The night: a sign-off film if there is one, the off-air time itself, and a sign-on film. `end` comes before `back`
+        when something was put in by hand; then the night goes on after it, without signing off again."""
+        fits = lambda films: [c for c in films if c.duration <= min(signoff.MAX_FILM_S, (end - start) / 4) and not c.held_at(start)]  # noqa: E731
+        first = None if resumed else self._pick(fits(ctx.sign_off), start, ctx.last, 0, rng)
+        last = self._pick(fits(ctx.sign_on), start, ctx.last, 0, rng) if end == back else None
+        a, b = start + (first.duration if first else 0), end - (last.duration if last else 0)
+        out = [PlannedEntry(a, b, None, signoff.KIND, signoff.BLOCK, "The broadcast day is over")]
+        if first:
+            out.insert(0, PlannedEntry(start, a, first.id, first.kind, signoff.BLOCK, "Signing off"))
+            ctx.last[first.id] = start
+        if last:
+            out.append(PlannedEntry(b, end, last.id, last.kind, signoff.BLOCK, "Signing on"))
+            ctx.last[last.id] = b
         return out
 
     def _stack_short_episodes(self, first: Candidate, t: float, boundary: float, label: str,
@@ -336,15 +376,19 @@ class ScheduleGenerator:
         units = [u for u in units if u[1].duration <= room + EPSILON]
         if not units:
             return None
-        # Prefer programs that finish inside the block (half a slot of grace).
-        if block is not None:
+        # Prefer programs that finish inside the block, and before the station signs off (half a slot of grace).
+        off = signoff.next_off(t, self.cfg)
+        cut = "the block ended"
+        if off is not None and off < block_end:
+            block_end, cut = off, "signing off"
+        if block_end != math.inf:
             fits = [u for u in units if t + u[1].duration <= block_end + self.cfg.slot_s / 2]
             if not fits:
                 # Nothing fits before the block ends: run over as little as possible, so a 2-hour film
                 # at 05:30 doesn't eat the first two hours of the 06:00 block.
                 shortest = min(u[1].duration for u in units)
                 fits = [u for u in units if u[1].duration <= shortest + self.cfg.slot_s / 2]
-                notes.append("nothing fit before the block ended; shortest picked")
+                notes.append(f"nothing fit before {cut}; shortest picked")
             units = fits
 
         def cooldown(u):
@@ -481,16 +525,17 @@ class ScheduleGenerator:
         for r in self.conn.execute("SELECT collection_id, media_id FROM collection_item"):
             memberships.setdefault(r[1], set()).add(r[0])
 
-        library = []
+        library: list[Candidate] = []
+        signing: dict[str, list[Candidate]] = {"off": [], "on": []}
         for r in self.conn.execute(
-            "SELECT id, kind, title, duration_s, series_id, season, episode, year, tags, hold_until FROM media "
+            "SELECT id, path, kind, title, duration_s, series_id, season, episode, year, tags, hold_until FROM media "
             "WHERE available = 1 AND enabled = 1 AND duration_s IS NOT NULL AND duration_s > 1 ORDER BY id"
         ):
             try:
                 tags = frozenset(str(x).lower() for x in json.loads(r["tags"] or "[]"))
             except ValueError:
                 tags = frozenset()
-            library.append(Candidate(
+            (signing.get(signoff.role(r["path"]) or "", library)).append(Candidate(
                 id=r["id"], kind=r["kind"], title=r["title"], duration=r["duration_s"], series_id=r["series_id"],
                 season=r["season"], episode=r["episode"], year=r["year"], tags=tags,
                 collections=frozenset(memberships.get(r["id"], ())), hold_until=r["hold_until"],
@@ -513,7 +558,7 @@ class ScheduleGenerator:
             library=library, programs=programs, blocks=load_blocks(self.conn),
             sequential_series=sequential, series_names={r["id"]: r["title"] for r in series_rows},
             collection_names={r[0]: r[1] for r in self.conn.execute("SELECT id, name FROM collection")},
-            last=self._last_aired(), locked=locked,
+            last=self._last_aired(), locked=locked, sign_off=signing["off"], sign_on=signing["on"],
         )
 
     def _last_aired(self) -> dict[int, float]:

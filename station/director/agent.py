@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from station import db
 from station.config import Config
+from station.scheduling import signoff
 from station.director.connection import AiConnection, Choice, DirectorUnavailable, describe_error
 from station.director.context import situation
 from station.director.openai_style import OpenAIStyleClient, plain
@@ -175,7 +176,7 @@ class Director:
         try:
             messages = self._history(conn, conversation_id)
             user = {"role": "user", "content": [
-                {"type": "text", "text": situation(conn, self.cfg.station.name)},
+                {"type": "text", "text": situation(conn, self.cfg.station.name, hours=signoff.describe(self.cfg.schedule))},
                 {"type": "text", "text": text},
             ]}
             self._store(conn, conversation_id, user, display=display or text)

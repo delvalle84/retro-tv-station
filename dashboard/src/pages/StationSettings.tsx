@@ -12,7 +12,7 @@ import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "
 const SLOTS = [10, 15, 20, 30, 60];
 export type Section = "station" | "schedule" | "library" | "ai";
 
-type RuleKey = Exclude<keyof StationSettings["schedule"], "slot_minutes">;
+type RuleKey = "horizon_hours" | "program_cooldown_hours" | "series_cooldown_hours" | "filler_cooldown_minutes";   // sign-off has its own panel
 const RULES: { key: RuleKey; label: string; unit: string; min: number; max: number; hint: string }[] = [
   { key: "horizon_hours", label: "Plan ahead", unit: "hours", min: 6, max: 336,
     hint: "How far ahead the schedule is filled in." },
@@ -83,9 +83,9 @@ function StationEditor({ settings, ...drawer }: EditorProps) {
 
 function ScheduleEditor({ settings, ...drawer }: EditorProps) {
   const { schedule } = settings;
-  const keys = Object.keys(schedule) as (keyof typeof schedule)[];
+  const keys = ["slot_minutes", ...RULES.map((r) => r.key)] as ("slot_minutes" | RuleKey)[];
   const [draft, setDraft] = useState(() =>
-    Object.fromEntries(keys.map((k) => [k, String(schedule[k])])) as Record<keyof typeof schedule, string>);
+    Object.fromEntries(keys.map((k) => [k, String(schedule[k])])) as Record<"slot_minutes" | RuleKey, string>);
   const change = { schedule: Object.fromEntries(
     keys.filter((k) => draft[k] !== String(schedule[k])).map((k) => [k, Number(draft[k])])) };
   // A value set by hand in station.toml may not be one of the usual choices.

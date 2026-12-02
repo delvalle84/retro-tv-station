@@ -1,7 +1,7 @@
 // Typed client for the station API. Types mirror station/api/*.py.
 
 export type Kind = "program" | "short" | "commercial" | "bumper";
-export type EntryKind = Kind | "slate";
+export type EntryKind = Kind | "slate" | "off_air";
 
 export interface Entry {
   id: number;
@@ -31,6 +31,8 @@ export interface Entry {
 }
 
 export type TitleCardStyle = "feature" | "lower_third" | "listing" | "pattern";
+export type NightShow = "pattern_dark" | "pattern" | "static" | "dark";
+export type NightPattern = "transmitter" | "monoscope" | "electronic";
 export interface Picture {
   black_and_white: boolean;
   auto: boolean;
@@ -45,6 +47,9 @@ export interface Picture {
   title_card_style: TitleCardStyle;
   coming_up: number;     // full-screen list of what's next, during breaks: 0 = never, 1 = most, 2 = every
   leveller: number;      // volume: 0 = off, 1 = normal, 2 = loud
+  night_show: NightShow;       // what the TV shows while the station is off the air
+  night_pattern: NightPattern;
+  night_sound: boolean;
 }
 
 /** The automatic correction for the program on air. */
@@ -60,7 +65,7 @@ export interface PictureState {
 }
 
 export interface EngineState {
-  mode: "starting" | "on_air" | "slate" | "recovering" | "offline";
+  mode: "starting" | "on_air" | "slate" | "off_air" | "recovering" | "offline";   // off_air: signed off for the night
   backend: string;
   player_alive: boolean;
   current_entry_id: number | null;
@@ -256,6 +261,7 @@ export interface StationSettings {
   schedule: {
     slot_minutes: number; horizon_hours: number; program_cooldown_hours: number;
     series_cooldown_hours: number; filler_cooldown_minutes: number;
+    sign_off: boolean; sign_off_min: number; sign_off_weekend_min: number; sign_on_min: number;   // minutes after midnight
   };
   playout: { backend: string; fullscreen: boolean; drift_tolerance_s: number; mpv_path: string };
   web: { host: string; port: number };
@@ -312,6 +318,7 @@ export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
   settings: () => request<StationSettings>("GET", "/api/settings"),
+  showNight: (what: "goodnight" | "pattern") => request<{ ok: boolean }>("POST", "/api/picture/night", { what }),
   startScan: () => request<Status["scan"]>("POST", "/api/library/scan/start"),
   welcome: (change: { done?: string; open?: false }) => request<{ welcome: Status["welcome"] }>("PUT", "/api/welcome", change),
   backupUrl: "/api/backup",

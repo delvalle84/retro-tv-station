@@ -20,9 +20,9 @@ from typing import Callable
 from station import db
 from station.config import Config
 from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
-from station.playout import picture, titlecard
+from station.playout import night, picture, titlecard
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
-from station.scheduling import timeline
+from station.scheduling import signoff, timeline
 from station.scheduling.blocks import prune_expired
 from station.scheduling.generator import ScheduleGenerator
 from station.scheduling.timeline import TimelineEntry
@@ -68,6 +68,9 @@ class PlayoutEngine:
         self._board_up = False                # the coming-up board is covering the screen
         self._card_stop = threading.Event()   # set to take down the one showing now
         self._card_thread: threading.Thread | None = None
+        self._night_cards = (True, True)      # whether this night opens and closes with a card
+        self._night_key: object = None        # what's drawn now, so it's only drawn again when that changes
+        self._night_source: object = _UNSET
         self.player = player
         self._stop = threading.Event()
         self._restart = threading.Event()
@@ -89,7 +92,7 @@ class PlayoutEngine:
         self._frame: tuple[float, int] | None = None    # (monotonic time grabbed, entry id)
         self.frame_path = _frame_dir() / "uhf13-live-frame.jpg"
 
-        self.mode = "starting"  # starting | on_air | slate | recovering | offline
+        self.mode = "starting"  # starting | on_air | slate | off_air (signed off for the night) | recovering | offline
         self.started_at = time.time()
         self.player_restarts = 0
         self.drift_corrections = 0
@@ -179,7 +182,10 @@ class PlayoutEngine:
         try:
             # The test card is drawn for a 4:3 screen, so it's never enlarged.
             fill = getattr(entry, "fill", None) if entry else 0.0
-            self.player.apply_picture(picture.mpv_properties(settings or self.picture_settings(), self._auto_for(entry), fill))
+            settings = settings or self.picture_settings()
+            if self._current is not None and self._current.kind == signoff.KIND:
+                settings = settings | {"leveller": 0, "margin": 0}      # the leveller would turn a quiet tone into a loud one
+            self.player.apply_picture(picture.mpv_properties(settings, self._auto_for(entry), fill))
         except PlayerDied:
             raise
         except Exception as e:  # a picture setting must never take the station off the air
@@ -306,6 +312,8 @@ class PlayoutEngine:
                 card = self._title_card(conn, entry)
                 if card:
                     self._show_card(card, titlecard.HOLD_S)
+        elif entry is not None and entry.kind == signoff.KIND:
+            self._night(conn, entry, now)
         elif self._waiting_for is not None and self._waiting_for == self._current_key and now >= self._stream_retry_at:
             self._switch(conn, entry, now)   # nothing local could fill in: is Jellyfin back?
 
@@ -398,6 +406,85 @@ class PlayoutEngine:
             self._board_up = False
             self.player.overlay(None)
 
+    # ---- off the air --------------------------------------------------------------------------
+
+    def _sign_off(self, conn, entry: TimelineEntry, now: float) -> None:
+        # No card where a film signs the station off or on, or where the night only changed its hours.
+        block = lambda sql, at: (conn.execute(sql, (at - 1, at + 1)).fetchone() or ("",))[0]  # noqa: E731
+        self._night_cards = (block("SELECT block FROM schedule_entry WHERE end_ts BETWEEN ? AND ? LIMIT 1", entry.start) != signoff.BLOCK,
+                             block("SELECT block FROM schedule_entry WHERE start_ts BETWEEN ? AND ? LIMIT 1", entry.end) != signoff.BLOCK
+                             and signoff.back_at(entry.start, self.cfg.schedule) in (None, entry.end))
+        self._night_key, self._night_source = None, _UNSET
+        self._set_picture_entry(None)
+        self._apply_picture()
+        self._set_mode("off_air")
+        self._note("info", f"OFF THE AIR until {time.strftime('%H:%M', time.localtime(entry.end))}")
+        self._night(conn, entry, now)
+
+    def _night(self, conn, entry: TimelineEntry, now: float) -> None:
+        s = self.picture_settings()
+        phase = night.phase(entry.start, entry.end, now, s["night_show"], *self._night_cards)
+        minutes = int((now - entry.start) // 60) if phase == "pattern" else 0
+        key = (phase, minutes, s["title_card_style"], s["night_pattern"], s["night_sound"], s["white_limit"])
+        if key == self._night_key or self._card_showing():
+            return
+        self._night_key = key
+        drawing = self._night_drawing(conn, entry, phase, minutes, s)
+        if drawing:
+            self.player.overlay(drawing, titlecard.W, titlecard.H)      # before the player changes, so nothing shows in between
+            self._board_up = True
+        source = night.source(phase, s["night_sound"])
+        if source != self._night_source:
+            self._night_source = source
+            try:
+                self.player.play(source, 0)
+            except PlayerDied:
+                raise
+            except Exception as e:       # no static on this player: a dark screen will do
+                log.warning("Couldn't show %s: %s", phase, e)
+                self.player.show_slate("")
+        if not drawing:
+            self._drop_board()
+
+    def _night_drawing(self, conn, entry: TimelineEntry, phase: str, minutes: int, s: dict, fade: float = 1.0) -> str | None:
+        station = self.cfg.station
+        try:
+            if phase == "pattern":
+                return night.draw_pattern(s["night_pattern"], station.name, station.channel, s["white_limit"], fade, minutes)
+            if phase in ("goodnight", "morning"):
+                back = signoff.back_at(entry.start, self.cfg.schedule) or entry.end
+                first = timeline.programs_after(conn, back, limit=1)
+                title = (first[0].series_title or first[0].title) if first else None
+                card = night.goodnight(entry.start, back, title, station.name, station.channel) if phase == "goodnight" \
+                    else night.morning(back, title, station.name, station.channel)
+                return night.draw_card(s["title_card_style"], card, s["white_limit"], fade)
+        except Exception as e:           # a card must not take the station down
+            log.warning("Couldn't draw the %s card: %s", phase, e)
+        return None
+
+    def _card_showing(self) -> bool:
+        return self._card_thread is not None and self._card_thread.is_alive()
+
+    def show_night_now(self, what: str) -> None:
+        """Show the goodnight card or the test pattern on the TV for a moment, to see it on the set."""
+        if what not in ("goodnight", "pattern"):
+            raise ValueError("There's nothing like that to show")
+        if not self._player_ready:
+            raise ValueError("The player isn't running right now")
+        now, s = time.time(), self.picture_settings()
+        with db.session(self.cfg.db_path) as conn:
+            schedule = replace(self.cfg.schedule, sign_off=True)
+            off = signoff.next_off(now, schedule) or now
+            back = signoff.back_at(off, schedule) or now + 4 * 3600
+            sample = TimelineEntry(id=0, start=off, end=back, kind=signoff.KIND, media_id=None, in_point=0, block=None, title="", path=None,
+                                   media_duration=None, available=True)
+            full = self._night_drawing(conn, sample, what, 0, s)
+            if full is None:
+                raise ValueError("It couldn't be drawn. Details are in the station's log.")
+            frames = {i: self._night_drawing(conn, sample, what, 0, s, i / titlecard.FADE_STEPS) for i in range(1, titlecard.FADE_STEPS + 1)}
+        self._night_key = None           # if it's night now, what was there is drawn again afterwards
+        self._show_card(lambda fade: frames[max(1, round(fade * titlecard.FADE_STEPS))] or full, titlecard.BOARD_SAMPLE_S)
+
     # ---- transitions --------------------------------------------------------------------------
 
     def _switch(self, conn, entry: TimelineEntry | None, now: float) -> None:
@@ -414,6 +501,9 @@ class PlayoutEngine:
         if entry is None:
             self._drop_board()
             self._slate("Nothing scheduled")
+            return
+        if entry.kind == signoff.KIND:
+            self._sign_off(conn, entry, now)
             return
         if entry.is_slate:
             if not self._show_board(conn, entry, now):

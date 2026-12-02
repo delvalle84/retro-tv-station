@@ -93,10 +93,8 @@ def build_router(cfg: Config) -> APIRouter:
     @r.post("/schedule/regenerate")
     def regenerate():
         """Rebuild everything after the current program; what's on air and overrides are left alone."""
-        now = time.time()
         with db.session(cfg.db_path) as conn:
-            current = timeline.entry_at(conn, now)
-            count = generator(conn).regenerate_from(current.end if current else now)
+            count = generator(conn).rebuild()
         return {"scheduled": count}
 
     @r.post("/schedule/override", status_code=201)

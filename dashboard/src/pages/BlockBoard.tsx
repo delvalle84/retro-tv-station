@@ -47,13 +47,14 @@ const showName = (e: Entry) => e.series_title ?? e.title;
 
 /** Whether the station is really on the air, as far as the board can tell. Orange "live" styling is only for
  *  "live"; the other states say plainly what's wrong instead of implying the schedule is airing. */
-type Air = "live" | "lost" | "off" | "standby";
+type Air = "live" | "lost" | "off" | "standby" | "night";   // night: signed off until morning, on purpose
 function useAir(): Air {
   const { status, linkOk } = useStation();
   if (!status || !linkOk) return "lost";
   const e = status.engine;
   if (!e) return "off";
   if (e.mode === "slate") return "standby";
+  if (e.mode === "off_air") return "night";
   if (e.mode !== "on_air") return "off";
   if (e.backend !== "simulate" && !e.player_alive) return "off";
   return "live";
@@ -187,6 +188,7 @@ export function BlockBoard() {
                 {air === "lost" ? "Signal lost"
                   : air === "off" ? (status?.engine?.mode === "recovering" ? "Recovering" : status?.engine?.mode === "starting" ? "Starting up" : "Off air")
                   : air === "standby" ? "Stand by"
+                  : air === "night" ? "Signed off"
                   : inBreak ? "In a break" : on ? "On air now" : "Stand by"}
               </span>
               {inBreak && <span className="bb-label bb-label--ink">Back at {hm(next!.start, tz)}</span>}
@@ -196,6 +198,7 @@ export function BlockBoard() {
             {status && air === "lost" && (
               <p className="bb-airing">No contact with the station since {hm(status.server_time, tz)}. Last known schedule:</p>
             )}
+            {air === "night" && on && <p className="bb-airing">The broadcast day is over. Back on the air at {hm(on.end, tz)}.</p>}
             {(air === "off" || air === "standby") && featured && (
               <p className="bb-airing">Nothing is airing right now. Scheduled:</p>
             )}
@@ -302,7 +305,7 @@ function HealthBanner() {
   const e = status.engine;
   const issues: { text: string; fix?: { label: string; run: () => void } }[] = [];
   if (!linkOk) issues.push({ text: "Lost contact with the station. Showing the last known state." });
-  if (e && e.mode !== "on_air" && e.mode !== "slate") issues.push({ text: `Playout is ${e.mode.replace("_", " ")}.` });
+  if (e && !["on_air", "slate", "off_air"].includes(e.mode)) issues.push({ text: `Playout is ${e.mode.replace("_", " ")}.` });
   if (e && e.backend !== "simulate" && !e.player_alive) {
     issues.push({ text: "The player is down.", fix: { label: "Restart player", run: () => act("Player restart", api.restartPlayer) } });
   }

@@ -19,7 +19,7 @@ interface Item {
 function groupItems(entries: Entry[]): Item[] {
   const items: Item[] = [];
   for (const e of entries) {
-    const isBreak = !(e.kind === "program" || e.kind === "short");
+    const isBreak = !(e.kind === "program" || e.kind === "short" || e.kind === "off_air");
     const prev = items[items.length - 1];
     if (isBreak && prev?.isBreak && Math.abs(prev.end - e.start) < 1) {
       prev.end = e.end;
@@ -145,7 +145,7 @@ export function GuidePage() {
                   }
                   return (
                     <button key={it.key} type="button"
-                            className={`g-item ${height < 15 ? "micro" : height < 30 ? "tiny" : ""} ${onAir ? "on-air" : ""} ${e.locked ? "locked" : ""} ${it.end <= now ? "past" : ""}`}
+                            className={`g-item ${height < 15 ? "micro" : height < 30 ? "tiny" : ""} ${onAir ? "on-air" : ""} ${e.locked ? "locked" : ""} ${e.kind === "off_air" ? "off-air" : ""} ${it.end <= now ? "past" : ""}`}
                             style={{ top, height, ["--block" as string]: blockColor(e.block, guide.block_colors, true) }}
                             title={`${hm(e.start, tz)} ${e.title} · ${dur(e.duration)}`}
                             onClick={() => setSelected(it)}>
@@ -211,6 +211,15 @@ function Inspector({ item, onClose, onChanged }: { item: Item; onClose: () => vo
             </li>
           ))}
         </ol>
+      </Drawer>
+    );
+  }
+
+  if (e.kind === "off_air") {
+    return (
+      <Drawer title="Off the air" onClose={onClose}>
+        <p className="mono dim">{dayHm(e.start, tz)} → {hm(e.end, tz)} · {dur(e.duration)}</p>
+        <p>The station signs off for the night. Change the hours, or stay on all night, in <a href="#/settings">Settings</a>.</p>
       </Drawer>
     );
   }

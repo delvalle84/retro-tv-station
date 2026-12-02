@@ -61,9 +61,7 @@ def cmd_schedule(cfg: Config, args) -> int:
     with db.session(cfg.db_path) as conn:
         gen = ScheduleGenerator(conn, cfg.schedule)
         if args.regenerate:
-            now = time.time()
-            current = timeline.entry_at(conn, now)
-            n = gen.regenerate_from(current.end if current else now)
+            n = gen.rebuild()
         else:
             n = gen.ensure_horizon()
         print(f"{n} entries added; schedule covers until {_fmt_time(gen.coverage_end() or time.time())}")

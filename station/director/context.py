@@ -44,7 +44,7 @@ def upcoming_holidays(today: date, days: int = 21) -> list[tuple[date, str]]:
     return [(d, n) for d, n in all_days if window[0] <= d <= window[-1]]
 
 
-def situation(conn: sqlite3.Connection, station_name: str, now: float | None = None) -> str:
+def situation(conn: sqlite3.Connection, station_name: str, now: float | None = None, hours: str | None = None) -> str:
     """A short briefing prepended to each request. Kept out of the system prompt so caching holds."""
     now = now or time.time()
     dt = datetime.fromtimestamp(now)
@@ -61,6 +61,9 @@ def situation(conn: sqlite3.Connection, station_name: str, now: float | None = N
     if nxt:
         lines.append("Up next: " + "; ".join(
             f"{datetime.fromtimestamp(e.start):%H:%M} \"{e.title}\" (entry_id={e.id})" for e in nxt) + ".")
+
+    if hours:
+        lines.append(hours)
 
     hol = upcoming_holidays(dt.date())
     if hol:

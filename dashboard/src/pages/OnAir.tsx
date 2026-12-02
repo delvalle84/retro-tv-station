@@ -154,7 +154,7 @@ export function StationStatus() {
   const c = s.library.counts;
   const covered = s.schedule.coverage_end;
   const cells: [string, string, string?][] = [
-    ["Playout", e?.mode.replace("_", " ") ?? "—", e?.mode === "on_air" ? "ok" : e?.mode === "slate" ? "" : "warn"],
+    ["Playout", e?.mode.replace("_", " ") ?? "—", e?.mode === "on_air" ? "ok" : e?.mode === "slate" || e?.mode === "off_air" ? "" : "warn"],
     ["Output", e ? (e.backend === "simulate" ? "Simulated" : `${e.backend} · ${e.player_alive ? "alive" : "down"}`) : "—", e && !e.player_alive ? "warn" : ""],
     ["Scheduled through", covered ? dayHm(covered, tz) : "None", covered && covered - s.server_time < 6 * 3600 ? "warn" : ""],
     ["Uptime", e ? hms(e.uptime_s) : "—"],
