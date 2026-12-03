@@ -1,5 +1,7 @@
 # UHF 13: a retro TV station for a real CRT
 
+![A cream 1970s Panasonic portable TV on a wooden bookshelf, showing the title card of The Mummy in black and white, surrounded by horror movie posters, comics, a Godzilla box and VHS tapes](docs/images/tv.jpg)
+
 A self-programming television station that runs on a Raspberry Pi and broadcasts to a vintage
 black-and-white CRT over coax. It builds a clock-based schedule from a media library and plays
 whatever is "on" right now: tune in at 8:45 to an 8:00 movie and you join 45 minutes in, with
@@ -15,6 +17,15 @@ director in plain English.
                        ▲
                        └── dashboard in any browser on the network (phone, laptop)
 ```
+
+![The dashboard's home page: a film on the air with its picture, description and time remaining, and what's coming up next](docs/images/on-air.webp)
+
+<p align="center">
+  <img src="docs/images/guide.webp" width="74%" alt="The program guide in dark mode: three evenings side by side, each programming block in its own color">
+  <img src="docs/images/phone.webp" width="22.6%" alt="The home page on a phone">
+</p>
+
+<p align="center"><sub>The shows in these pictures are invented.</sub></p>
 
 ## What it does
 
@@ -49,6 +60,9 @@ director in plain English.
 - **Backup and restore.** Everything you set up, in one small file from the Settings page. Restoring it on a new SD card finds your library again.
 - **Off the air at night, if you like.** The station says good night, shows a test pattern, static or a dark screen, and says good
   morning before the first program. Three original test patterns are drawn with your station's own name.
+
+  ![Three black-and-white test patterns: a transmitter mast at night, a 1950s monoscope and a 1970s electronic pattern](docs/images/test-patterns.webp)
+
 - **Library tools.** Turns messy download names into clean titles, years and series/episode numbers.
   Every rename stays in its folder and writes an undo file.
 
