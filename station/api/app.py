@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db, welcome
 from station import settings as saved_settings
-from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes, tmdb_routes
+from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
@@ -23,7 +23,7 @@ from station.library import jellyfin as jf
 from station.library.levels import LOCAL
 from station.library.probe import ProbeToolMissing
 from station.library.scan_job import LibraryScan, ScanBusy
-from station.library.tmdb import Tmdb
+from station.library.wiki import CastFinder
 from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.scheduling import timeline
@@ -45,14 +45,14 @@ def guide_until(now: float) -> float:
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
                meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None,
                updater: Updater | None = None, library_scan: LibraryScan | None = None,
-               tmdb: Tmdb | None = None) -> FastAPI:
+               cast: CastFinder | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
     jellyfin = jellyfin or jf.JellyfinSource(cfg)
     updater = updater or Updater(cfg)
     library_scan = library_scan or LibraryScan(cfg, jellyfin)
     app.include_router(library_routes.build_router(cfg, jellyfin))
     app.include_router(jellyfin_routes.build_router(jellyfin))
-    app.include_router(tmdb_routes.build_router(tmdb or Tmdb(cfg)))
+    cast = cast or CastFinder(cfg)
     app.include_router(programming_routes.build_router(cfg))
     app.include_router(backup_routes.build_router(cfg))
     director = director or Director(cfg)
@@ -224,7 +224,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "station": vars(cfg.station),
             "library": {"paths": [str(p) for p in cfg.library.paths],
                         "missing": [str(p) for p in cfg.library.paths if not p.is_dir()],
-                        "scan_on_start": cfg.library.scan_on_start},
+                        "scan_on_start": cfg.library.scan_on_start, "look_up_cast": cfg.library.look_up_cast, "cast": cast.state()},
             "schedule": vars(cfg.schedule),
             "playout": {"backend": engine.player.name if engine else cfg.playout.backend,
                         "fullscreen": cfg.playout.fullscreen, "drift_tolerance_s": cfg.playout.drift_tolerance_s,

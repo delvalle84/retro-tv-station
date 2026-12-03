@@ -100,7 +100,7 @@ def cmd_run(cfg: Config, args) -> int:
     from station.library.levels import LevelsWorker
     from station.library.probe import ProbeToolMissing
     from station.library.scan_job import LibraryScan
-    from station.library.tmdb import Tmdb
+    from station.library.wiki import CastFinder
     from station.library.scanner import scan_library
     from station.playout.engine import PlayoutEngine
     from station.playout.mpv import MpvPlayer
@@ -139,20 +139,21 @@ def cmd_run(cfg: Config, args) -> int:
 
     host = cfg.web.host = args.host or cfg.web.host   # so Settings shows what is really in use
     port = cfg.web.port = args.port or cfg.web.port
-    tmdb = Tmdb(cfg)
-    tmdb.start()             # looks up casts and directors, once there's a key
+    cast = CastFinder(cfg)   # directors and casts, from Wikipedia
+    if not simulate:
+        cast.start()
     daily = backup.Daily(cfg)
     daily.start()
     updater = Updater(cfg)
     updater.start()
     log.info("Dashboard: http://localhost:%d", port)
     try:
-        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin, updater, library_scan, tmdb), host=host, port=port, log_level="warning")
+        uvicorn.run(create_app(cfg, engine, director, meetings, jellyfin, updater, library_scan, cast), host=host, port=port, log_level="warning")
     finally:
         log.info("Signing off.")
         updater.stop()
         daily.stop()
-        tmdb.stop()
+        cast.stop()
         meetings.stop()
         levels.stop()
         jellyfin.stop()

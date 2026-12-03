@@ -44,9 +44,9 @@ director in plain English.
   It never touches playback timing, and the station runs normally without it.
 - **Specials, without asking.** Once a week the director looks over the lineup on its own, plans a special or two around a
   theme or a holiday coming up, and leaves you a short memo. You can change how often, or turn it off.
-- **What it's about, and who's in it.** With an AI connected, titles get a short TV-Guide-style write-up of the story, shown with
-  what's playing. With a free key from The Movie Database (TMDB), films and episodes also show their director and cast, with
-  links to Wikipedia and TMDB, and you can search the library by name.
+- **What it's about, and who's in it.** Films and episodes show their director, cast and the parts they play, with links to read
+  more, and you can search the library by name. It comes from Wikipedia, with nothing to set up. With an AI connected, titles also
+  get a short TV-Guide-style write-up of the story.
 - **Picture and sound made for an old TV.** Black-and-white, sharpening, contrast, brightness and gamma; a margin for sets that
   hide the edges; and a limit on full white, which buzzes in the sound over coax. Auto picture evens out each program from its own
   measured levels, black bars recorded into a file are trimmed, and a volume leveller keeps ads from blaring after a quiet film.
@@ -198,14 +198,13 @@ Settings page choose **Media library > Edit > Connect Jellyfin**, enter the serv
 A folder shared by another computer works too: mount it on the station, for example under `/mnt`, and add it as a
 library folder.
 
-## Cast and directors (optional)
+## Directors and casts
 
-Make a free account at [themoviedb.org](https://www.themoviedb.org/settings/api), copy your API key, and paste it under
-**Settings > Media library > Edit > Cast and directors**. The station looks up what airs soonest first. It only sends titles and years, and it
-leaves a title alone when it isn't sure of the match: a year in a film's name, or in a show's folder name, helps it most. Jellyfin titles use
-the cast Jellyfin already has.
+The station looks these up on Wikipedia by itself, starting with what airs soonest. It asks slowly, so a library of 2,000 titles takes an
+hour or two the first time. Only titles are sent. To turn it off, use **Settings > Media library > Edit**.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB.
+It leaves a title alone when it isn't sure of the match. A year in a film's name, or in a show's folder name like
+`The Outer Limits (1963-1965)`, helps it most. Jellyfin titles use the cast Jellyfin already has.
 
 ## Turning on the AI features (optional)
 

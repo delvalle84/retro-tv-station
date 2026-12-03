@@ -1,7 +1,5 @@
-// Who made it and who's in it: from TMDB or Jellyfin when the station has that, else picked out of the write-up.
-import { useEffect, useState, type FormEvent } from "react";
-import { api, type Entry, type TmdbState } from "../api";
-import { useStation } from "../station";
+// Who made it and who's in it: from Wikipedia or Jellyfin when the station has that, else picked out of the write-up.
+import type { Entry } from "../api";
 import { synopsis } from "./OnAir";
 
 /** A write-up as sentences. A full stop after an initial or a title ("Edgar G. Ulmer", "Dr. No") doesn't end one. */
@@ -39,71 +37,12 @@ export function Cast({ entry }: { entry: Entry }) {
           <ul>{c.cast.map(([name, part]) => <li key={name}><b>{name}</b>{part && <span>{part}</span>}</li>)}</ul>
         </>
       )}
-      {said && <p>{said}</p>}
+      {said && <><h3>Cast and crew</h3><p>{said}</p></>}
       {!!c?.links.length && (
         <p className="cast-links">More about {entry.series_title ? "this show" : "this film"}:{" "}
           {c.links.map((l, i) => <span key={l.url}>{i > 0 && " · "}<a href={l.url} target="_blank" rel="noreferrer">{l.name}</a></span>)}
         </p>
       )}
-    </section>
-  );
-}
-
-/* ---------- The TMDB key, in the Media library drawer ---------- */
-
-export function useTmdb(): [TmdbState | null, (s: TmdbState) => void] {
-  const [state, setState] = useState<TmdbState | null>(null);
-  useEffect(() => { api.tmdb().then(setState, () => undefined); }, []);
-  return [state, setState];
-}
-
-export const tmdbSummary = (s: TmdbState | null) =>
-  !s ? "…" : s.connected ? `TMDB: ${s.found.toLocaleString()} titles${s.done < s.total ? `, still looking (${s.done.toLocaleString()} of ${s.total.toLocaleString()})` : ""}` : "Not connected";
-
-export function TmdbSection({ state, onState }: { state: TmdbState | null; onState: (s: TmdbState) => void }) {
-  const { act } = useStation();
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const connect = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (busy || !key.trim()) return;
-    setBusy(true);
-    const s = await act("TMDB", () => api.connectTmdb(key.trim()), () => "connected");
-    setBusy(false);
-    if (s) { setKey(""); onState(s); }
-  };
-  const disconnect = async () => {
-    if (!confirm("Disconnect TMDB? Casts already found are kept.")) return;
-    const s = await act("TMDB", api.disconnectTmdb, () => "disconnected");
-    if (s) onState(s);
-  };
-  return (
-    <section className="drawer-section" data-setting="tmdb" tabIndex={-1} aria-label="Cast and directors">
-      <h3>Cast and directors</h3>
-      {!state ? <p className="dim small">Loading…</p> : state.connected ? (
-        <>
-          <p className="small">Connected to The Movie Database. {state.found.toLocaleString()} of {state.total.toLocaleString()} titles have a cast or director
-            {state.done < state.total ? `, and it's still looking (${state.done.toLocaleString()} checked).` : "."}</p>
-          {state.error && <p className="folder-error small" role="alert">{state.error}</p>}
-          <div className="controls"><button type="button" className="danger" onClick={disconnect}>Disconnect TMDB</button></div>
-        </>
-      ) : (
-        <>
-          <p className="dim small">The station can show who directed each film and who's in it, with links to read more. It gets them from The Movie Database, which is free for personal use.</p>
-          <div className="field">
-            <label className="label" htmlFor="tmdb-key">TMDB key</label>
-            {/* Not a form of its own: this sits inside the drawer's. */}
-            <input id="tmdb-key" type="password" value={key} autoComplete="off" onChange={(e) => setKey(e.target.value)}
-                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); connect(); } }} />
-            <span className="hint">
-              Make an account at themoviedb.org, then copy the API key from <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">its settings</a>.
-              The station only sends it titles and years.
-            </span>
-          </div>
-          <div><button type="button" disabled={busy || !key.trim()} onClick={() => connect()}>{busy ? "Checking…" : "Connect TMDB"}</button></div>
-        </>
-      )}
-      <p className="dim small">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
   );
 }

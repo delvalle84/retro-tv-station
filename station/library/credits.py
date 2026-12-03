@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 
 # Names only, not the parts they play: a search for Dracula shouldn't find every film with a Dracula in it.
 BY_NAME = ("EXISTS (SELECT 1 FROM json_tree(m.credits) j WHERE j.type = 'text' AND j.value LIKE :q "
@@ -17,9 +18,9 @@ def for_dashboard(text: str | None) -> dict | None:
         if not isinstance(d, dict):
             return None
         links = []
-        if re.fullmatch(r"Q\d{1,12}", str(d.get("wikidata") or "")):      # Wikidata forwards to the article, whatever it's called
-            links.append({"name": "Wikipedia", "url": f"https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/{d['wikidata']}"})
-        if re.fullmatch(r"(movie|tv)/\d{1,10}(/season/\d{1,4}/episode/\d{1,4})?", str(d.get("tmdb") or "")):
+        if isinstance(d.get("wiki"), str) and 0 < len(d["wiki"]) <= 250:
+            links.append({"name": "Wikipedia", "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(d["wiki"].replace(" ", "_"), safe="/():,'!")})
+        if re.fullmatch(r"(movie|tv)/\d{1,10}", str(d.get("tmdb") or "")):
             links.append({"name": "TMDB", "url": f"https://www.themoviedb.org/{d['tmdb']}"})
         return {"director": [str(x) for x in d.get("director") or []][:3],
                 "cast": [[str(x[0]), str(x[1])] for x in d.get("cast") or [] if len(x) == 2][:8], "links": links}

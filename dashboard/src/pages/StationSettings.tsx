@@ -2,11 +2,10 @@
 // Cards show the current values; clicking one opens its form in the drawer, as on Blocks and Library.
 // Playback, network and storage are shown but stay in config/station.toml (see station/settings.py).
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, type AiState, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings, type TmdbState } from "../api";
+import { api, type AiState, type FolderListing, type JellyfinState, type SettingsChange, type StationSettings } from "../api";
 import { useStation } from "../station";
 import { Drawer, Field, Panel, Segmented } from "../ui";
 import { AiDrawer, modelName, useAi } from "./Ai";
-import { TmdbSection, tmdbSummary, useTmdb } from "./Credits";
 import { CheckForUpdates } from "./Updates";
 import { ConnectJellyfin, JellyfinSection, jellyfinSummary, useJellyfin } from "./Jellyfin";
 
@@ -161,7 +160,7 @@ function FolderPicker({ taken, onPick, onCancel }: { taken: string[]; onPick: (p
 }
 
 /** Everything programs come from: folders on the station, and Jellyfin. One Save covers both. */
-function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, onTmdb, ...drawer }: EditorProps & { onTmdb?: (s: TmdbState) => void;
+function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...drawer }: EditorProps & {
   jellyfin: JellyfinState | null; onJellyfin: (s: JellyfinState) => void; onJellyfinSaved: () => void;
 }) {
   const { act } = useStation();
@@ -169,7 +168,7 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, onTmdb
   const [paths, setPaths] = useState(library.paths);
   const [scan, setScan] = useState(library.scan_on_start);
   const [duplicates, setDuplicates] = useState(settings.schedule.duplicates);
-  const [tmdb, setTmdb] = useTmdb();
+  const [cast, setCast] = useState(library.look_up_cast);
   const [picking, setPicking] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [chosen, setChosen] = useState<string[] | null>(null);   // Jellyfin libraries, once touched
@@ -185,6 +184,7 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, onTmdb
   const change = { library: {
     ...(paths.join("\n") !== library.paths.join("\n") ? { paths } : {}),
     ...(scan !== library.scan_on_start ? { scan_on_start: scan } : {}),
+    ...(cast !== library.look_up_cast ? { look_up_cast: cast } : {}),
   }, schedule: duplicates !== settings.schedule.duplicates ? { duplicates } : {} };
   if (picking) {
     return (
@@ -223,9 +223,14 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, onTmdb
                         options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
                         onChange={(v) => setScan(v === "on")} /></div>
       </div>
+      <div className="field">
+        <span className="label">Show directors and casts</span>
+        <div><Segmented label="Show directors and casts" value={cast ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                        onChange={(v) => setCast(v === "on")} /></div>
+        <span className="hint">They come from Wikipedia, and the station only sends it titles. It asks slowly, so a big library takes an hour or two the first time.</span>
+      </div>
       <JellyfinSection state={jellyfin} chosen={chosen} duplicates={duplicates} onDuplicates={setDuplicates} onChoose={setChosen} onConnect={() => setConnecting(true)}
                        onState={(s) => { onJellyfin(s); setChosen(null); }} />
-      <TmdbSection state={tmdb} onState={(s) => { setTmdb(s); onTmdb?.(s); }} />
     </SettingsDrawer>
   );
 }
@@ -244,6 +249,10 @@ export function SetupDrawer({ section, ai, onClose, onSaved, onAi }: {
   if (section === "schedule") return <ScheduleEditor {...editor} />;
   return <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => undefined} />;
 }
+
+const castSummary = ({ look_up_cast: on, cast: c }: StationSettings["library"]) =>
+  !on ? "Off" : c.done < c.total ? `From Wikipedia: ${c.found.toLocaleString()} titles, still looking (${c.done.toLocaleString()} of ${c.total.toLocaleString()})`
+    : `From Wikipedia: ${c.found.toLocaleString()} of ${c.total.toLocaleString()} titles`;
 
 /* ---------- Cards ---------- */
 
@@ -310,7 +319,6 @@ export function StationSettingsPanels() {
   const [jellyfin, setJellyfin] = useJellyfin();
   const [jellyfinSaved, setJellyfinSaved] = useState(false);
   const [ai, setAi] = useAi();
-  const [tmdb, setTmdb] = useTmdb();
   useEffect(() => { api.settings().then(setSettings, () => setError(true)); }, []);
   const close = useCallback(() => setEditing(null), []);
   if (error) return <p className="dim">Couldn't load the station settings. Reload the page to try again.</p>;
@@ -354,7 +362,7 @@ export function StationSettingsPanels() {
           { name: "scan_on_start", label: "Look for new files at startup", value: library.scan_on_start ? "On" : "Off" },
           { name: "jellyfin", label: "Jellyfin", value: jellyfinSummary(jellyfin),
             problem: jellyfin?.connected && jellyfin.error ? `${jellyfin.error} Its programs stay on the schedule; local files fill in until it's back.` : null },
-          { name: "tmdb", label: "Cast and directors", value: tmdbSummary(tmdb), problem: tmdb?.connected ? tmdb.error : null },
+          { name: "cast", label: "Cast and directors", value: castSummary(library), problem: library.look_up_cast ? library.cast.error : null },
         ]}>
           {jellyfinSaved && jellyfin?.connected && (
             <div className="setting-next">
@@ -382,7 +390,7 @@ export function StationSettingsPanels() {
       {editor && editing.section === "schedule" && <ScheduleEditor {...editor} />}
       {editing?.section === "ai" && ai && <AiDrawer state={ai} onClose={close} onSaved={(s) => { setAi(s); close(); }} />}
       {editor && editing.section === "library" && (
-        <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => setJellyfinSaved(true)} onTmdb={setTmdb} />
+        <LibraryEditor {...editor} jellyfin={jellyfin} onJellyfin={setJellyfin} onJellyfinSaved={() => setJellyfinSaved(true)} />
       )}
     </>
   );

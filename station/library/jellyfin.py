@@ -185,7 +185,7 @@ class Client:
 
 
 def _credits(item: dict) -> str | None:
-    """Director and cast as Jellyfin has them. None when it has neither, and TMDB may be asked instead."""
+    """Director and cast as Jellyfin has them. None when it has neither, and Wikipedia is asked instead."""
     people = [p for p in item.get("People") or [] if isinstance(p, dict) and p.get("Name")]
     director = [str(p["Name"]) for p in people if p.get("Type") == "Director"][:3]
     cast = [[str(p["Name"]), str(p.get("Role") or "")] for p in people if p.get("Type") in ("Actor", "GuestStar")][:8]
@@ -193,7 +193,7 @@ def _credits(item: dict) -> str | None:
         return None
     tmdb = str((item.get("ProviderIds") or {}).get("Tmdb") or "")
     return json.dumps({"director": director, "cast": cast, "tmdb": f"movie/{tmdb}" if item.get("Type") == "Movie" and tmdb.isdigit() else None,
-                       "wikidata": None, "source": "jellyfin"}, ensure_ascii=False)
+                       "wiki": None, "source": "jellyfin"}, ensure_ascii=False)
 
 
 def _note(overview: str | None) -> str | None:

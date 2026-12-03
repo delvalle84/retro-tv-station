@@ -33,7 +33,6 @@ export interface Entry {
 
 /** cast: [name, part] in billing order. */
 export interface Credits { director: string[]; cast: [string, string][]; links: { name: string; url: string }[] }
-export interface TmdbState { connected: boolean; done: number; found: number; total: number; error: string | null }
 
 export type TitleCardStyle = "feature" | "lower_third" | "listing" | "pattern";
 export type NightShow = "pattern_dark" | "pattern" | "static" | "dark";
@@ -267,7 +266,10 @@ export type Duplicates = "jellyfin" | "station" | "both";
 export interface StationSettings {
   version: string;
   station: { name: string; channel: number; tagline: string };
-  library: { paths: string[]; missing: string[]; scan_on_start: boolean };   // missing: folders that can't be found now
+  library: {
+    paths: string[]; missing: string[]; scan_on_start: boolean;   // missing: folders that can't be found now
+    look_up_cast: boolean; cast: { done: number; found: number; total: number; error: string | null };   // from Wikipedia
+  };
   schedule: {
     slot_minutes: number; horizon_hours: number; program_cooldown_hours: number;
     series_cooldown_hours: number; filler_cooldown_minutes: number;
@@ -332,9 +334,6 @@ export const api = {
   showNight: (what: "goodnight" | "pattern") => request<{ ok: boolean }>("POST", "/api/picture/night", { what }),
   startScan: () => request<Status["scan"]>("POST", "/api/library/scan/start"),
   welcome: (change: { done?: string; open?: false }) => request<{ welcome: Status["welcome"] }>("PUT", "/api/welcome", change),
-  tmdb: () => request<TmdbState>("GET", "/api/tmdb"),
-  connectTmdb: (api_key: string) => request<TmdbState>("PUT", "/api/tmdb", { api_key }),
-  disconnectTmdb: () => request<TmdbState>("DELETE", "/api/tmdb"),
   entry: (id: number) => request<Entry>("GET", `/api/schedule/entries/${id}`),
   backupUrl: "/api/backup",
   backups: () => request<BackupState>("GET", "/api/backups"),

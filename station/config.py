@@ -31,6 +31,7 @@ class LibraryConfig:
     ffprobe_path: str = "ffprobe"
     ffmpeg_path: str = "ffmpeg"
     scan_on_start: bool = True
+    look_up_cast: bool = True       # directors and casts from Wikipedia (library/wiki.py); it's sent titles and years
 
 
 @dataclass

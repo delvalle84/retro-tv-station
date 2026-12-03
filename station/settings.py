@@ -40,7 +40,7 @@ NUMBERS = {
 CHOICES = {("schedule", "duplicates"): ("jellyfin", "station", "both")}
 WHOLE = {("station", "channel"), ("schedule", "slot_minutes"), ("schedule", "sign_off_min"), ("schedule", "sign_off_weekend_min"),
          ("schedule", "sign_on_min")}
-SWITCHES = {("library", "scan_on_start"), ("schedule", "sign_off")}
+SWITCHES = {("library", "scan_on_start"), ("library", "look_up_cast"), ("schedule", "sign_off")}
 
 
 def _clean_one(section: str, name: str, value: Any) -> Any:

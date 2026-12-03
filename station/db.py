@@ -171,7 +171,7 @@ MIGRATIONS: dict[int, str] = {
     ALTER TABLE media ADD COLUMN bars_at REAL;
     """,
     8: """
-    -- Director and cast as JSON (library/credits.py), from TMDB or Jellyfin. credits_at is set once it's been looked up.
+    -- Director and cast as JSON (library/credits.py), from Wikipedia or Jellyfin. credits_at is set once it's been looked up.
     ALTER TABLE media ADD COLUMN credits TEXT;
     ALTER TABLE media ADD COLUMN credits_at REAL;
     """,
