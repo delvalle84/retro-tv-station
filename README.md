@@ -31,14 +31,21 @@ director in plain English.
   blocks and collections through a set of tools and explains each choice. It can recommend films
   you don't own yet, and it checks the library first so it never suggests something already there.
   It never touches playback timing, and the station runs normally without it.
-- **Program notes.** Every title gets a short TV-Guide-style write-up (plot, director, cast) shown
+- **Specials, without asking.** Once a week the director looks over the lineup on its own, plans a special or two around a
+  theme or a holiday coming up, and leaves you a short memo. You can change how often, or turn it off.
+- **Program notes.** With an AI connected, every title gets a short TV-Guide-style write-up (plot, director, cast) shown
   with what's playing. Vague episode notes can be re-done by looking up the season's episode guide
   on the web.
-- **Picture and sound controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma, how widescreen
-  films fit the 4:3 screen (remembered per film or show), trimming of black bars recorded into a file, and a volume leveller so ads don't blare after a quiet film.
-  All of it changes live from the Settings page while you watch the set, with no restart.
+- **Picture and sound made for an old TV.** Black-and-white, sharpening, contrast, brightness and gamma; a margin for sets that
+  hide the edges; and a limit on full white, which buzzes in the sound over coax. Auto picture evens out each program from its own
+  measured levels, black bars recorded into a file are trimmed, and a volume leveller keeps ads from blaring after a quiet film.
+  How widescreen fits the 4:3 screen is remembered per film or show. It all changes live while you watch, with no restart.
 - **Title cards, if you want them.** What's on and what's next as a program starts, and what's coming up during breaks, in four period styles
   from a late-movie card to a line of the TV listings.
+- **Plays from Jellyfin too.** Films and shows on a [Jellyfin](https://jellyfin.org) server join the schedule, with your own files
+  filling in if the server goes off.
+- **Easy to set up and keep up.** One line installs it on a Raspberry Pi, a short list on the home page walks you through the rest,
+  and new versions install from the dashboard. One that doesn't start is replaced by the version before it.
 - **Backup and restore.** Everything you set up, in one small file from the Settings page. Restoring it on a new SD card finds your library again.
 - **Off the air at night, if you like.** The station says good night, shows a test pattern, static or a dark screen, and says good
   morning before the first program. Three original test patterns are drawn with your station's own name.
@@ -186,8 +193,8 @@ automatically for new titles after each library scan.
 | Service | What you need |
 |---|---|
 | **Claude** | An API key from [platform.claude.com](https://platform.claude.com/settings/keys) |
-| **OpenAI** | An API key from [platform.openai.com](https://platform.openai.com/api-keys) |
-| **Other** | Any OpenAI-compatible service whose model supports tools: Google Gemini, OpenRouter, or a model on your own computer with Ollama |
+| **OpenAI** (new, not yet tried with a real account) | An API key from [platform.openai.com](https://platform.openai.com/api-keys) |
+| **Other** | Any OpenAI-compatible service whose model supports tools: Google Gemini, OpenRouter, or a model on your own computer with Ollama. Also new and little tested |
 
 API use is billed by the service for what you use. A Claude or ChatGPT subscription doesn't include it.
 
