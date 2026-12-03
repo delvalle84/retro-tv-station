@@ -289,9 +289,9 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
 .welcome-head h1 { font-size: clamp(32px, 4vw, 48px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .welcome-head p { margin-top: 12px; font-size: 18px; color: var(--bb-ink-2); }
 .welcome-head button { flex: none; }
-.welcome ol { margin-top: 24px; }
-.welcome li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 24px 0; border-top: 1px solid var(--bb-line); }
-.welcome li:last-child { padding-bottom: 0; }
+.welcome > ol { margin-top: 24px; }
+.welcome > ol > li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 24px 0; border-top: 1px solid var(--bb-line); }
+.welcome > ol > li:last-child { padding-bottom: 0; }
 .welcome-mark { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--bb-line-strong); border-radius: 50%; font-family: var(--bb-mono); font-weight: 600; }
 .welcome .is-done .welcome-mark { background: var(--bb-ink); border-color: var(--bb-ink); color: var(--bb-frame); }
 .welcome-step h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
@@ -301,7 +301,7 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
 @media (max-width: 640px) {
   .welcome { padding: 24px 16px; }
   .welcome-head { flex-direction: column; gap: 16px; }
-  .welcome li { grid-template-columns: 40px minmax(0, 1fr); }
+  .welcome > ol > li { grid-template-columns: 40px minmax(0, 1fr); }
   .welcome-actions { grid-column: 2; justify-content: flex-start; }
   .welcome-actions:empty { display: none; }
 }

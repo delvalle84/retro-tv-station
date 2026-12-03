@@ -34,7 +34,7 @@ export function Welcome() {
       text: "Do this while you watch the TV. An old set often needs a screen edge margin and a lower white limit.",
       actions: <button type="button" onClick={() => { put({ done: "picture" }); window.location.hash = "#/settings?show=picture"; }}>Picture settings</button> },
     { id: "ads", title: "Add old commercials and station IDs", done: commercial + bumper > 0, optional: true,
-      text: commercial + bumper > 0 ? `${commercial.toLocaleString()} commercials and ${bumper.toLocaleString()} station IDs.`
+      text: commercial + bumper > 0 ? `${commercial.toLocaleString()} commercial${commercial === 1 ? "" : "s"} and ${bumper.toLocaleString()} station ID${bumper === 1 ? "" : "s"}.`
         : <>They fill the breaks between programs. Put them in folders named <span className="mono">commercials</span> and <span className="mono">bumpers</span> inside one of your library folders.</>,
       actions: commercial + bumper === 0 && program > 0 && <button type="button" disabled={scan.running} onClick={look}>{scan.running ? "Looking…" : "Look for new files"}</button> },
     { id: "ai", title: "Connect an AI director", done: !!ai?.connected, optional: true,

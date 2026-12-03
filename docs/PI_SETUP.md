@@ -60,6 +60,8 @@ curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/in
 
 It asks how the TV is connected and which USB drives to use. After 5 to 10 minutes the Pi restarts and the station comes on.
 
+![The installer in a terminal: it checks the Pi, asks how the TV is connected, asks whether to use the USB drive, and ends with the dashboard's address](images/setup-install.webp)
+
 You can [read the script](../install.sh) first; its opening lines list everything it changes. USB drives are opened read-only,
 so the station can't change or delete your files.
 
@@ -67,6 +69,16 @@ so the station can't change or delete your files.
 
 Open **http://uhf13.local**. A short list takes you through it: your films, the station's name, the picture on your TV and, if you
 like, commercials and an AI director. Only the films are needed, and everything on it is in **Settings** too.
+
+![A new station's home page. Films are ticked off; naming the station, adjusting the picture, adding commercials and connecting an AI are left](images/setup-start.webp)
+
+If your films weren't found, choose **Change folders** or **Choose a folder**. USB drives are under `/mnt`.
+
+<p align="center">
+  <img src="images/setup-folder.webp" width="31%" alt="Choosing a folder on a phone: the films drive is open, with a Use this folder button">
+  <img src="images/setup-picture.webp" width="31%" alt="The picture settings on a phone: black and white, auto picture, how widescreen fits and black bar trimming">
+  <img src="images/setup-ai.webp" width="31%" alt="Connecting an AI on a phone: pick Claude, OpenAI or another service, paste a key and pick a model">
+</p>
 
 The station goes on the air within a minute of finding its first films. Reading a large drive for the first time can take 15 minutes
 or more, and the rest of your library joins the schedule when that's done.

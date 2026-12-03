@@ -109,6 +109,38 @@ tests/          unit tests
 docs/           architecture and Raspberry Pi setup guide
 ```
 
+## Set it up on a Raspberry Pi
+
+You need a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit), and your films on a USB drive or a Jellyfin server.
+**[The setup guide](docs/PI_SETUP.md) has every step**, from a blank SD card on, and what to check if there's no picture.
+
+**1. Run one line on the Pi.** It asks how the TV is connected and which USB drives hold your films, then installs the station and
+starts it at every power-on.
+
+```
+curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/install.sh | sudo bash
+```
+
+![The installer in a terminal: it checks the Pi, asks how the TV is connected, asks whether to use the USB drive, and ends with the dashboard's address](docs/images/setup-install.webp)
+
+It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own composite jack, or a modern TV straight from HDMI.
+(Pi 5 and composite haven't been tried on real hardware yet.)
+
+**2. Open `http://uhf13.local`** on your phone or computer. The station goes on the air by itself once it finds films, and a short list
+covers the rest.
+
+![A new station's home page. Films are ticked off; naming the station, adjusting the picture, adding commercials and connecting an AI are left](docs/images/setup-start.webp)
+
+**3. Make it yours.** Add folders, adjust the picture while you watch the TV, and connect an AI director if you want one.
+
+<p align="center">
+  <img src="docs/images/setup-folder.webp" width="31%" alt="Choosing a folder on a phone: the films drive is open, with a Use this folder button">
+  <img src="docs/images/setup-picture.webp" width="31%" alt="The picture settings on a phone: black and white, auto picture, how widescreen fits and black bar trimming">
+  <img src="docs/images/setup-ai.webp" width="31%" alt="Connecting an AI on a phone: pick Claude, OpenAI or another service, paste a key and pick a model">
+</p>
+
+Later versions install from the dashboard.
+
 ## Try it on a PC (Windows)
 
 ```powershell
@@ -145,20 +177,6 @@ The channel number is branding. Your TV tunes to whatever your HDMI-to-coax conv
 > **Keep the dashboard on your home network.** It has no login, so anyone who can open it can control the station.
 > Don't forward its port or expose it to the internet. To limit it to the computer it runs on, set
 > `host = "127.0.0.1"` under `[web]`; the default, `0.0.0.0`, means any device on your network can connect.
-
-## Run it on a Raspberry Pi
-
-On a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit):
-
-```
-curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/install.sh | sudo bash
-```
-
-It asks how the TV is connected and which USB drives hold your films, then installs the station and starts it at every
-power-on. Later versions install from the dashboard. It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own
-composite jack, or a modern TV straight from HDMI. (Pi 5 and composite haven't been tried on real hardware yet.)
-
-[docs/PI_SETUP.md](docs/PI_SETUP.md) has every step, from a blank SD card on, and what to check if there's no picture.
 
 ## Using your own media
 
