@@ -191,7 +191,7 @@ def scan_library(
                     video_codec = excluded.video_codec, audio_codec = excluded.audio_codec,
                     size_bytes = excluded.size_bytes, mtime = excluded.mtime, available = 1, root = excluded.root,
                     probe_error = excluded.probe_error, last_seen_at = excluded.last_seen_at,
-                    levels_at = NULL   -- a changed file gets its picture levels measured again
+                    levels_at = NULL, bars = NULL, bars_at = NULL   -- a changed file gets its picture measured again
                 RETURNING id
                 """,
                 (

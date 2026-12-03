@@ -9,7 +9,7 @@ _SELECT = """
 SELECT s.id, s.start_ts, s.end_ts, s.kind, s.media_id, s.in_point_s, s.block, s.locked, s.source, s.reason,
        m.title, m.path, m.duration_s, m.available, m.width, m.height, m.video_codec, m.audio_codec,
        m.year, m.season, m.episode, m.series_id, sr.title AS series_title, m.info,
-       m.luma_lo, m.luma_hi, m.luma_avg, COALESCE(m.fill_screen, sr.fill_screen) AS fill
+       m.luma_lo, m.luma_hi, m.luma_avg, m.bars, COALESCE(m.fill_screen, sr.fill_screen) AS fill
 FROM schedule_entry s
 LEFT JOIN media m ON m.id = s.media_id
 LEFT JOIN series sr ON sr.id = m.series_id
@@ -45,6 +45,7 @@ class TimelineEntry:
     luma_lo: float | None = None         # measured picture levels, for the automatic picture adjustment
     luma_hi: float | None = None
     luma_avg: float | None = None
+    bars: str | None = None              # the picture without the black bars recorded around it, "640x480+160+0"
     fill: float | None = None            # screen fill chosen for this title or its series; None = the station's
 
     @property
@@ -58,7 +59,7 @@ class TimelineEntry:
     def to_dict(self) -> dict:
         d = asdict(self)
         d.pop("path")  # don't leak filesystem paths to the dashboard
-        for k in ("luma_lo", "luma_hi", "luma_avg", "fill"):
+        for k in ("luma_lo", "luma_hi", "luma_avg", "bars", "fill"):
             d.pop(k)
         d["duration"] = self.end - self.start
         return d
@@ -75,7 +76,7 @@ def _row(r: sqlite3.Row) -> TimelineEntry:
         locked=bool(r["locked"]), source=r["source"], reason=r["reason"], year=r["year"],
         season=r["season"], episode=r["episode"], series_id=r["series_id"], series_title=r["series_title"],
         info=r["info"] if "info" in r.keys() else None,
-        luma_lo=r["luma_lo"], luma_hi=r["luma_hi"], luma_avg=r["luma_avg"], fill=r["fill"],
+        luma_lo=r["luma_lo"], luma_hi=r["luma_hi"], luma_avg=r["luma_avg"], bars=r["bars"], fill=r["fill"],
     )
 
 

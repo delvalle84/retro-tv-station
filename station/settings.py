@@ -37,6 +37,7 @@ NUMBERS = {
     ("schedule", "sign_off_weekend_min"): (0, 1439),
     ("schedule", "sign_on_min"): (0, 1439),
 }
+CHOICES = {("schedule", "duplicates"): ("jellyfin", "station", "both")}
 WHOLE = {("station", "channel"), ("schedule", "slot_minutes"), ("schedule", "sign_off_min"), ("schedule", "sign_off_weekend_min"),
          ("schedule", "sign_on_min")}
 SWITCHES = {("library", "scan_on_start"), ("schedule", "sign_off")}
@@ -63,6 +64,10 @@ def _clean_one(section: str, name: str, value: Any) -> Any:
         if name == "slot_minutes" and value not in SLOT_CHOICES:
             raise ValueError(f"{label} must be one of {', '.join(map(str, SLOT_CHOICES))}")
         return int(value) if value == int(value) else float(value)
+    if key in CHOICES:
+        if value not in CHOICES[key]:
+            raise ValueError(f"{label} must be one of {', '.join(CHOICES[key])}")
+        return value
     if key in SWITCHES:
         if not isinstance(value, bool):
             raise ValueError(f"{label} must be on or off")
@@ -96,7 +101,7 @@ def _apply(cfg: Config, values: dict[str, dict[str, Any]]) -> None:
 def snapshot(cfg: Config) -> dict[str, dict[str, Any]]:
     """Every setting the dashboard can change, as it is now, except the library folders."""
     out: dict[str, dict[str, Any]] = {}
-    for section, name in (*TEXT, *NUMBERS, *sorted(SWITCHES)):
+    for section, name in (*TEXT, *NUMBERS, *CHOICES, *sorted(SWITCHES)):
         out.setdefault(section, {})[name] = getattr(getattr(cfg, section), name)
     return out
 

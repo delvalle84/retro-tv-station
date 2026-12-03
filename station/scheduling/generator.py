@@ -31,11 +31,12 @@ import sqlite3
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Callable, Sequence
 
 from station.config import ScheduleConfig
+from station.library import duplicates
 from station.scheduling import signoff
 from station.scheduling.blocks import BlockTemplate, active_block, load_blocks
 from station.scheduling.clock import EPSILON, daypart, floor_to_slot, is_on_boundary, next_boundary
@@ -83,6 +84,7 @@ class PlannedEntry:
     kind: str
     block: str
     reason: str = ""
+    in_point: float = 0.0        # where in the file it starts
 
 
 @dataclass
@@ -218,7 +220,7 @@ class ScheduleGenerator:
         it where it was. Returns how many entries were added; 0 (and no change) when there's nothing local to show.
         `usable` says whether a library folder is there, so an unplugged drive isn't chosen."""
         with _write_lock:
-            row = self.conn.execute("SELECT start_ts, end_ts FROM schedule_entry WHERE id = ?", (entry_id,)).fetchone()
+            row = self.conn.execute("SELECT start_ts, end_ts, media_id, block, in_point_s FROM schedule_entry WHERE id = ?", (entry_id,)).fetchone()
             if row is None or row["end_ts"] - now < 1:
                 return 0
             end = row["end_ts"]
@@ -226,12 +228,19 @@ class ScheduleGenerator:
                 "SELECT DISTINCT root FROM media WHERE path NOT LIKE 'jellyfin://%' AND available = 1") if usable(r[0])}
             local = {r["id"] for r in self.conn.execute(
                 "SELECT id, root FROM media WHERE path NOT LIKE 'jellyfin://%'") if r["root"] in roots}
-            ctx = self._load_context(now)
+            ctx = self._load_context(now, every_copy=True)
             ctx.library = [c for c in ctx.library if c.id in local]
             ctx.programs = [c for c in ctx.programs if c.id in local]
             rng = random.Random(f"cover:{int(now)}")
             out: list[PlannedEntry] = []
             t = now
+            at = row["in_point_s"] + now - row["start_ts"]        # the station may have the same title itself: carry on with that
+            twins = {i for i, remote in duplicates.pairs(duplicates.load(self.conn)).items() if row["media_id"] in remote}
+            twin = next((c for c in ctx.programs if c.id in twins and c.duration - at > 30), None)
+            if twin:
+                t = min(end, now + twin.duration - at)
+                out.append(PlannedEntry(now, t, twin.id, twin.kind, row["block"], "Jellyfin can't be reached, so this is the station's own copy", at))
+                ctx.last[twin.id] = now
             while (picked := self._choose_program(t, ctx, rng, room=end - t)) is not None:
                 program, label, reason = picked
                 out.append(PlannedEntry(t, t + program.duration, program.id, program.kind, label,
@@ -520,7 +529,7 @@ class ScheduleGenerator:
 
     # ---- loading ------------------------------------------------------------------------------
 
-    def _load_context(self, start: float) -> _Context:
+    def _load_context(self, start: float, every_copy: bool = False) -> _Context:
         memberships: dict[int, set[int]] = {}
         for r in self.conn.execute("SELECT collection_id, media_id FROM collection_item"):
             memberships.setdefault(r[1], set()).add(r[0])
@@ -540,6 +549,9 @@ class ScheduleGenerator:
                 season=r["season"], episode=r["episode"], year=r["year"], tags=tags,
                 collections=frozenset(memberships.get(r["id"], ())), hold_until=r["hold_until"],
             ))
+        last = self._last_aired()
+        if self.cfg.duplicates != "both" and not every_copy:
+            library = self._one_of_each(library, last)
         programs = [c for c in library if c.kind == "program"]
 
         series_rows = self.conn.execute("SELECT id, title, order_mode FROM series").fetchall()
@@ -558,8 +570,28 @@ class ScheduleGenerator:
             library=library, programs=programs, blocks=load_blocks(self.conn),
             sequential_series=sequential, series_names={r["id"]: r["title"] for r in series_rows},
             collection_names={r[0]: r[1] for r in self.conn.execute("SELECT id, name FROM collection")},
-            last=self._last_aired(), locked=locked, sign_off=signing["off"], sign_on=signing["on"],
+            last=last, locked=locked, sign_off=signing["off"], sign_on=signing["on"],
         )
+
+    def _one_of_each(self, library: list[Candidate], last: dict[int, float]) -> list[Candidate]:
+        """Leave out the copy that isn't wanted of every title that's both on the drive and in Jellyfin. The one that stays
+        takes over the other's collections, tags, hold and air history, so blocks keep finding it."""
+        by_id = {c.id: c for c in library}
+        drop: set[int] = set()
+        for local, remote in duplicates.pairs(duplicates.load(self.conn)).items():
+            copies = [i for i in (local, *remote) if i in by_id]
+            keep = [i for i in copies if (i != local) == (self.cfg.duplicates == "jellyfin")]
+            if not keep or len(copies) < 2:
+                continue
+            others = [by_id[i] for i in copies]
+            aired = max((last[i] for i in copies if i in last), default=None)
+            by_id[keep[0]] = replace(by_id[keep[0]], tags=frozenset().union(*(c.tags for c in others)),
+                                     collections=frozenset().union(*(c.collections for c in others)),
+                                     hold_until=max((c.hold_until for c in others if c.hold_until), default=None))
+            if aired is not None:
+                last[keep[0]] = aired
+            drop.update(i for i in copies if i != keep[0])
+        return [by_id[c.id] for c in library if c.id not in drop]
 
     def _last_aired(self) -> dict[int, float]:
         rows = self.conn.execute(
@@ -576,8 +608,8 @@ class ScheduleGenerator:
     def _insert(self, entries: list[PlannedEntry]) -> None:
         batch = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         self.conn.executemany(
-            "INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, block, batch_id, reason) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [(e.start, e.end, e.media_id, e.kind, e.block, batch, e.reason) for e in entries],
+            "INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, block, batch_id, reason, in_point_s) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(e.start, e.end, e.media_id, e.kind, e.block, batch, e.reason, e.in_point) for e in entries],
         )
         self.conn.commit()

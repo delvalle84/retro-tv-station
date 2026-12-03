@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (
@@ -163,6 +163,12 @@ MIGRATIONS: dict[int, str] = {
     -- sides cropped. NULL = the station's setting. A title's own value wins over its series'.
     ALTER TABLE media ADD COLUMN fill_screen REAL;
     ALTER TABLE series ADD COLUMN fill_screen REAL;
+    """,
+    7: """
+    -- Black bars recorded into the video: what's left without them, as "640x480+160+0" (width x height + x + y), or NULL
+    -- when there are none. bars_at is set once the file has been looked at.
+    ALTER TABLE media ADD COLUMN bars TEXT;
+    ALTER TABLE media ADD COLUMN bars_at REAL;
     """,
 }
 

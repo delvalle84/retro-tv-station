@@ -35,7 +35,7 @@ director in plain English.
   with what's playing. Vague episode notes can be re-done by looking up the season's episode guide
   on the web.
 - **Picture and sound controls for a CRT.** Black-and-white, sharpening, contrast, brightness and gamma, how widescreen
-  films fit the 4:3 screen (remembered per film or show), and a volume leveller so ads don't blare after a quiet film.
+  films fit the 4:3 screen (remembered per film or show), trimming of black bars recorded into a file, and a volume leveller so ads don't blare after a quiet film.
   All of it changes live from the Settings page while you watch the set, with no restart.
 - **Title cards, if you want them.** What's on and what's next as a program starts, and what's coming up during breaks, in four period styles
   from a late-movie card to a line of the TV listings.
@@ -170,7 +170,9 @@ Settings page choose **Media library > Edit > Connect Jellyfin**, enter the serv
   station IDs, and ideally a few programs of different lengths, on the station itself.
 - The original file is sent as it is, so the station has to be able to play it. Very large files need a wired or good
   wireless connection.
-- Auto picture doesn't adjust streamed titles yet.
+- A title that's in Jellyfin and in your folders airs as one. Choose whose copy plays in the same place; it's Jellyfin's unless you
+  change it, and your own takes over if the server goes off.
+- Auto picture and bar trimming only work on files in your own folders.
 
 A folder shared by another computer works too: mount it on the station, for example under `/mnt`, and add it as a
 library folder.

@@ -32,6 +32,7 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     # Widescreen on a 4:3 set: 0 = the whole picture with bars, 1 = fills the screen with the sides cropped,
     # 0.5 = halfway. A title or series can have its own (media.fill_screen, series.fill_screen).
     "fill": (0.0, 0.0, 1.0),
+    "trim_bars": (1, 0, 1),         # cut off black bars that were recorded into the video (library/bars.py)
     # How much smaller the picture is drawn, in %, for a set that hides the edges (overscan). Split over both sides.
     "margin": (0, 0, 10),
     "leveller": (0, 0, 2),          # evens out the volume between programs and ads: 0 = off, 1 = normal, 2 = loud
@@ -53,7 +54,7 @@ LEVELLERS = {
     1: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=500:g=31:p=0.71:m=6:r=0.12:t=0.01]",
     2: "lavfi=[aformat=channel_layouts=stereo,dynaudnorm=f=300:g=15:p=0.71:m=15:r=0.16:t=0.005]",
 }
-SWITCHES = ("black_and_white", "auto", "title_card", "night_sound")
+SWITCHES = ("black_and_white", "auto", "title_card", "night_sound", "trim_bars")
 DEFAULTS = {k: (bool(v[0]) if k in SWITCHES else v[0]) for k, v in FIELDS.items()} | {k: v[0] for k, v in CHOICES.items()}
 
 # Automatic adjustment. It aims every program at the same picture, but only part of the way
@@ -150,7 +151,7 @@ def sharpen_scale(height: int | None) -> float:
     return 0.6 if height <= 720 else 0.35
 
 
-def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None = None) -> dict:
+def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None = None, bars: str | None = None) -> dict:
     """mpv properties for the settings. With Auto on, `auto` (from auto_adjust) is added to the
     sliders, which then act as a fine-tune for the TV itself. `fill` is the program's own, if it has one."""
     a = auto if settings.get("auto") and auto else {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": 1.0}
@@ -161,6 +162,7 @@ def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None 
         "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
         "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),
         "panscan": settings["fill"] if fill is None else fill,
+        "video-crop": bars if bars and settings["trim_bars"] else "",
         **{f"video-margin-ratio-{side}": settings["margin"] / 200 for side in ("left", "right", "top", "bottom")},
         # Not mpv properties: the player turns them into a shader and an audio filter (see MpvPlayer.apply_picture).
         "white_limit": round(settings["white_limit"]),

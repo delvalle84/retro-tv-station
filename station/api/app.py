@@ -157,7 +157,10 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             done, total = conn.execute(
                 "SELECT COUNT(levels_at), COUNT(*) FROM media m WHERE available = 1 AND duration_s > 0 "
                 f"AND {LOCAL}").fetchone()
+            looked, trimmed = conn.execute("SELECT COUNT(bars_at), COUNT(bars) FROM media m WHERE available = 1 AND duration_s > 0 "
+                                           f"AND {LOCAL}").fetchone()
         return {"settings": settings, "defaults": picture.DEFAULTS, "live": engine is not None,
+                "bars": {"done": looked, "total": total, "found": trimmed},
                 "auto_now": engine.picture_auto_now() if engine else None,
                 "program": engine.program_fill() if engine else None,
                 "measured": {"done": done, "total": total}}

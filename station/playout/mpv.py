@@ -57,6 +57,8 @@ def _white_limit_shader(percent: int) -> str:
 class MpvPlayer(Player):
     name = "mpv"
 
+    _can_trim = True              # until it turns out to be an mpv without video-crop
+
     def __init__(self, cfg: PlayoutConfig, title: str, log_dir: Path):
         self.cfg = cfg
         self.title = title
@@ -114,6 +116,7 @@ class MpvPlayer(Player):
         self.stop()
         self._white_limit = 100
         self._leveller = 0
+        self._can_trim = True
         if os.name != "nt":
             try:
                 os.unlink(self.ipc_path)
@@ -240,10 +243,14 @@ class MpvPlayer(Player):
                 self._leveller = leveller
             else:
                 log.warning("mpv rejected the volume leveller: %s", reply.get("error"))
+        if not self._can_trim:
+            properties.pop("video-crop", None)
         for prop, value in properties.items():
             reply = self.command("set_property", prop, value)
             if reply.get("error") not in (None, "success"):
                 log.warning("mpv rejected %s=%s: %s", prop, value, reply.get("error"))
+                if prop == "video-crop":         # mpv before 0.36
+                    self._can_trim = False
 
     def overlay(self, ass: str | None, width: int = 0, height: int = 0) -> None:
         if ass is None:

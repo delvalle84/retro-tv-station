@@ -185,7 +185,7 @@ class PlayoutEngine:
             settings = settings or self.picture_settings()
             if self._current is not None and self._current.kind == signoff.KIND:
                 settings = settings | {"leveller": 0, "margin": 0}      # the leveller would turn a quiet tone into a loud one
-            self.player.apply_picture(picture.mpv_properties(settings, self._auto_for(entry), fill))
+            self.player.apply_picture(picture.mpv_properties(settings, self._auto_for(entry), fill, getattr(entry, "bars", None)))
         except PlayerDied:
             raise
         except Exception as e:  # a picture setting must never take the station off the air

@@ -42,6 +42,7 @@ export interface Picture {
   gamma: number;
   white_limit: number;   // % of full white; 100 = off
   fill: number;          // widescreen: 0 = whole picture with bars, 1 = fills the screen
+  trim_bars: boolean;    // cut off black bars recorded into the video
   margin: number;        // % smaller the picture is drawn, for a set that hides the edges
   title_card: boolean;   // show what's on as a program starts
   title_card_style: TitleCardStyle;
@@ -61,6 +62,7 @@ export interface PictureState {
   settings: Picture; defaults: Picture; live: boolean;
   auto_now: AutoNow | null;
   measured: { done: number; total: number };
+  bars: { done: number; total: number; found: number };   // files looked at for recorded black bars
   program: { title: string; series: boolean; fill: number | null } | null;   // on air now; fill null = the station's
 }
 
@@ -253,6 +255,9 @@ export interface MeetingsState {
   meetings: { conversation_id: string; started: number; memo: string | null; specials: string[] }[];
 }
 
+/** Whose copy airs of a title that's both on the station's drive and in Jellyfin. */
+export type Duplicates = "jellyfin" | "station" | "both";
+
 /** The running configuration. station, schedule and library can be changed; the rest is read-only. */
 export interface StationSettings {
   version: string;
@@ -261,6 +266,7 @@ export interface StationSettings {
   schedule: {
     slot_minutes: number; horizon_hours: number; program_cooldown_hours: number;
     series_cooldown_hours: number; filler_cooldown_minutes: number;
+    duplicates: Duplicates;
     sign_off: boolean; sign_off_min: number; sign_off_weekend_min: number; sign_on_min: number;   // minutes after midnight
   };
   playout: { backend: string; fullscreen: boolean; drift_tolerance_s: number; mpv_path: string };
@@ -271,7 +277,7 @@ export interface StationSettings {
 export interface FolderListing { path: string | null; parent: string | null; videos: number; folders: { name: string; path: string }[] }
 export interface JellyfinLibrary { id: string; name: string }
 export type JellyfinState = { connected: false } | {
-  connected: true; url: string; server_name: string; libraries: JellyfinLibrary[]; titles: number;
+  connected: true; url: string; server_name: string; libraries: JellyfinLibrary[]; duplicates: number; titles: number;
   error: string | null; last_sync: number | null;
 };
 export type SettingsChange = { [S in "station" | "library" | "schedule"]?: Partial<StationSettings[S]> };

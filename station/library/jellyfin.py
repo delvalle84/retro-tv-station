@@ -31,6 +31,7 @@ from station.library.scanner import series_id_for
 
 if TYPE_CHECKING:
     from station.config import Config
+from station.library import duplicates
 from station.scheduling.generator import ScheduleGenerator
 
 log = logging.getLogger(__name__)
@@ -337,7 +338,8 @@ class JellyfinSource:
             return {"connected": False}
         with db.session(self.cfg.db_path) as conn:
             n = conn.execute("SELECT COUNT(*) FROM media WHERE available = 1 AND path LIKE ?", (PREFIX + "%",)).fetchone()[0]
-        return {"connected": True, "url": s["url"], "server_name": s.get("server_name") or "Jellyfin",
+            both = len(duplicates.pairs(duplicates.load(conn)))
+        return {"connected": True, "url": s["url"], "duplicates": both, "server_name": s.get("server_name") or "Jellyfin",
                 "libraries": s.get("libraries", []), "titles": n, "error": self.error, "last_sync": self.last_sync}
 
     def connect(self, url: str, api_key: str) -> None:

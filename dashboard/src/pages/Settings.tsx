@@ -110,6 +110,16 @@ function PicturePanel() {
         </div>
       )}
       <div className="field">
+        <span className="label">Trim recorded black bars</span>
+        <div><Segmented label="Trim recorded black bars" value={draft.trim_bars ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                        onChange={(v) => change({ trim_bars: v === "on" })} /></div>
+        <span className="hint">
+          Some files have black bars saved in the picture, so it comes out small on the TV. This cuts them off and shows the rest as large as it fits.
+          {state.bars.found > 0 && ` Found in ${state.bars.found.toLocaleString()} title${state.bars.found === 1 ? "" : "s"}.`}
+          {state.bars.done < state.bars.total && ` Still looking: ${state.bars.done.toLocaleString()} of ${state.bars.total.toLocaleString()}.`}
+        </span>
+      </div>
+      <div className="field">
         <span className="label">Screen edge margin</span>
         <div><Segmented label="Screen edge margin" value={String(draft.margin)}
                         options={[{ value: "0", label: "Off" }, { value: "5", label: "5%" }, { value: "10", label: "10%" }]}

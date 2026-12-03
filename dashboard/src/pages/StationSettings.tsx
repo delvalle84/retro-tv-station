@@ -167,6 +167,7 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...dra
   const { library } = settings;
   const [paths, setPaths] = useState(library.paths);
   const [scan, setScan] = useState(library.scan_on_start);
+  const [duplicates, setDuplicates] = useState(settings.schedule.duplicates);
   const [picking, setPicking] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [chosen, setChosen] = useState<string[] | null>(null);   // Jellyfin libraries, once touched
@@ -182,7 +183,7 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...dra
   const change = { library: {
     ...(paths.join("\n") !== library.paths.join("\n") ? { paths } : {}),
     ...(scan !== library.scan_on_start ? { scan_on_start: scan } : {}),
-  } };
+  }, schedule: duplicates !== settings.schedule.duplicates ? { duplicates } : {} };
   if (picking) {
     return (
       <Drawer title="Add a folder" onClose={() => setPicking(false)}>
@@ -220,7 +221,7 @@ function LibraryEditor({ settings, jellyfin, onJellyfin, onJellyfinSaved, ...dra
                         options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
                         onChange={(v) => setScan(v === "on")} /></div>
       </div>
-      <JellyfinSection state={jellyfin} chosen={chosen} onChoose={setChosen} onConnect={() => setConnecting(true)}
+      <JellyfinSection state={jellyfin} chosen={chosen} duplicates={duplicates} onDuplicates={setDuplicates} onChoose={setChosen} onConnect={() => setConnecting(true)}
                        onState={(s) => { onJellyfin(s); setChosen(null); }} />
     </SettingsDrawer>
   );
@@ -316,6 +317,7 @@ export function StationSettingsPanels() {
   const saved = (s: StationSettings) => {
     if (editing?.section === "schedule") setRebuild(true);
     if (s.library.paths.join("\n") !== library.paths.join("\n")) setRescan(true);
+    if (s.schedule.duplicates !== schedule.duplicates) setJellyfinSaved(true);
     setSettings(s);
     close();
   };

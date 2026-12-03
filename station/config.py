@@ -40,6 +40,7 @@ class ScheduleConfig:
     program_cooldown_hours: float = 72
     series_cooldown_hours: float = 20      # a sequential series airs at most about once a day by default
     filler_cooldown_minutes: float = 90
+    duplicates: str = "jellyfin"           # which copy airs of a title that's on the drive and in Jellyfin: jellyfin, station or both
     sign_off: bool = False                 # go off the air at night, after the program that's on (see scheduling/signoff.py)
     sign_off_min: int = 120                # minutes after midnight: 120 = 2:00 AM
     sign_off_weekend_min: int = 120        # the same for Friday and Saturday nights

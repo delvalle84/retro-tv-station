@@ -88,17 +88,17 @@ def measure(source: str, duration_s: float, ffmpeg: str = "ffmpeg") -> dict | No
     return stats([f for f in (read_frame(source, at, ffmpeg) for at in points) if f])
 
 
-def next_unmeasured(conn, skip: set[int] | frozenset = frozenset()) -> tuple | None:
+def next_unmeasured(conn, skip: set[int] | frozenset = frozenset(), column: str = "levels_at") -> tuple | None:
     """What airs soonest comes first, then everything else in the order it was added."""
     now = time.time()
     not_skipped = f" AND m.id NOT IN ({','.join(map(str, skip))})" if skip else ""
     row = conn.execute(
-        "SELECT m.id, m.path, m.duration_s FROM schedule_entry s JOIN media m ON m.id = s.media_id "
-        "WHERE s.end_ts > ? AND s.start_ts < ? AND m.levels_at IS NULL AND m.available = 1 "
+        "SELECT m.id, m.path, m.duration_s, m.width, m.height FROM schedule_entry s JOIN media m ON m.id = s.media_id "
+        f"WHERE s.end_ts > ? AND s.start_ts < ? AND m.{column} IS NULL AND m.available = 1 "
         f"AND {LOCAL} "
         f"AND m.duration_s > 0{not_skipped} ORDER BY s.start_ts LIMIT 1", (now, now + 86400)).fetchone()
     return row or conn.execute(
-        "SELECT m.id, m.path, m.duration_s FROM media m WHERE m.levels_at IS NULL AND m.available = 1 "
+        f"SELECT m.id, m.path, m.duration_s, m.width, m.height FROM media m WHERE m.{column} IS NULL AND m.available = 1 "
         f"AND {LOCAL} "
         f"AND m.duration_s > 0{not_skipped} ORDER BY m.id LIMIT 1").fetchone()
 
@@ -114,12 +114,32 @@ class LevelsWorker:
     def stop(self) -> None:
         self._stop.set()
 
+    def _find_bars(self, row) -> None:
+        from station.library import bars
+
+        got = None
+        try:
+            if row["width"] and row["height"]:
+                got = bars.measure(row["path"], row["duration_s"], row["width"], row["height"], self.ffmpeg)
+        except (OSError, subprocess.SubprocessError) as e:
+            log.warning("Looking for black bars failed for media %s: %s", row["id"], e)
+        with db.session(self.db_path) as conn:
+            conn.execute("UPDATE media SET bars = ?, bars_at = ? WHERE id = ?", (got, time.time(), row["id"]))
+
     def _run(self) -> None:
         missing: set[int] = set()   # files not on disk right now (drive unplugged?): tried again later
         while not self._stop.is_set():
             try:
                 with db.session(self.db_path) as conn:
                     row = next_unmeasured(conn, missing)
+                    look = row is None and next_unmeasured(conn, missing, "bars_at")     # after the levels: it takes longer
+                if look and os.path.exists(look["path"]):
+                    self._find_bars(look)
+                    self._stop.wait(0.5)
+                    continue
+                if look:
+                    missing.add(look["id"])
+                    continue
                 if row is None:
                     missing.clear()
                     self._stop.wait(IDLE_S)
