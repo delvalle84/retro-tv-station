@@ -237,6 +237,9 @@ html[data-theme="board"] body::before { background: var(--bb-frame); }
 }
 .bb-hero__sub { font-family: var(--bb-mono); font-size: 16px; letter-spacing: 0.04em; color: var(--bb-ink-2); }
 .bb-hero__info { max-width: 52ch; font-size: 18px; line-height: 1.5; color: var(--bb-ink-2); }
+.bb-hero .cast { margin: 0; }
+.bb-hero .cast h3 { font-family: var(--bb-mono); }
+.board .cast-links a { text-decoration: underline; }
 .bb-progress { display: grid; gap: 10px; margin-top: 8px; }
 .bb-progress__bar { height: 12px; border-radius: 6px; background: var(--bb-track); overflow: hidden; }
 .bb-progress__bar span { display: block; height: 100%; background: var(--bb-accent); border-radius: 6px; transition: width 1s linear; }

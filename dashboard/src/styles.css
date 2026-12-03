@@ -736,6 +736,15 @@ button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .update-panel .panel-body > :last-child { margin-bottom: 0; }
 .system-update { margin-bottom: var(--s16); }
 .update-notes { margin: 0 0 var(--s16); white-space: pre-line; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+/* Who's in it: names over parts, under the program on the air and in the guide's drawer. */
+.cast { padding-top: var(--s16); margin-bottom: var(--s16); border-top: 1px solid var(--line); }
+.cast h3 { margin: 0 0 var(--s8); font-size: 12px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); }
+.cast ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: var(--s8) var(--s24); margin: 0 0 var(--s16); padding: 0; list-style: none; }
+.cast b { display: block; font-size: 16px; font-weight: 600; color: var(--cream); }
+.cast li span { font-size: 14px; color: var(--dim); }
+.cast p { margin: 0 0 var(--s8); font-size: 15px; line-height: 1.5; color: var(--text); }
+.cast .cast-links { margin: 0; font-size: 14px; color: var(--dim); }
+.cast-links a { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; }
 .backup-lead { margin: 0 0 var(--s16); }
 .backup-facts { display: flex; flex-direction: column; gap: var(--s16); margin: 0 0 var(--s24); }
 .backup-facts dd { margin: var(--s4) 0 0; }

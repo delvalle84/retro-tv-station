@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Cast, directedBy, story } from "./Credits";
 import type { Entry } from "../api";
 import { api } from "../api";
 import { dayHm, dayName, dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, stationDate } from "../format";
@@ -57,7 +58,9 @@ function NowPlaying() {
           </div>
           <h1 className={on.series_title ? "title has-episode" : "title"}>{on.series_title ?? on.title}</h1>
           {on.series_title && <div className="episode mono">{subline(on)}</div>}
-          {on.info && <p className="synopsis">{synopsis(on)}</p>}
+          {directedBy(on) && <div className="episode mono">{directedBy(on)}</div>}
+          {on.info && <p className="synopsis">{story(on).plot}</p>}
+          <Cast entry={on} />
           <div className="meter" role="progressbar" aria-label="Broadcast progress"
                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <div className="meter-fill" style={{ width: `calc(${pct.toFixed(2)}% - 4px)` }} />
@@ -95,7 +98,7 @@ function UpNext() {
         <div className="feature-time mono">{nxt ? `${dayHm(nxt.start, tz)} · ${dur(nxt.duration)}` : "--:--"}</div>
         <div className="feature-title">{nxt ? nxt.series_title ?? nxt.title : "Nothing scheduled"}</div>
         {nxt && subline(nxt) && <div className="dim mono small">{subline(nxt)}</div>}
-        {nxt?.info && <p className="synopsis clamp">{synopsis(nxt)}</p>}
+        {nxt?.info && <p className="synopsis clamp">{story(nxt).plot}</p>}
       </div>
       {s.later.length > 0 && <div className="label later-head">Later on {s.station.name}</div>}
       <ol className="rundown">

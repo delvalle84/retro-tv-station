@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
+from station.library.credits import BY_NAME
 from station.config import Config
 from station.scheduling import timeline
 from station.scheduling.blocks import DAY_NAMES, load_blocks, save_block
@@ -182,7 +183,7 @@ def catalog_overview(ctx: ToolContext, _: dict):
 def search_media(ctx: ToolContext, inp: dict):
     where, params = ["1=1"], {}
     if inp.get("query"):
-        where.append("(m.title LIKE :q OR s.title LIKE :q OR m.tags LIKE :q OR m.notes LIKE :q OR m.path LIKE :q)")
+        where.append(f"(m.title LIKE :q OR s.title LIKE :q OR m.tags LIKE :q OR m.notes LIKE :q OR m.path LIKE :q OR {BY_NAME})")
         params["q"] = f"%{inp['query']}%"
     if inp.get("kind"):
         where.append("m.kind = :kind"); params["kind"] = inp["kind"]

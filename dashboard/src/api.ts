@@ -28,7 +28,12 @@ export interface Entry {
   series_id: number | null;
   series_title: string | null;
   info?: string | null;
+  credits: Credits | null;       // null in the guide's list; a single entry has it
 }
+
+/** cast: [name, part] in billing order. */
+export interface Credits { director: string[]; cast: [string, string][]; links: { name: string; url: string }[] }
+export interface TmdbState { connected: boolean; done: number; found: number; total: number; error: string | null }
 
 export type TitleCardStyle = "feature" | "lower_third" | "listing" | "pattern";
 export type NightShow = "pattern_dark" | "pattern" | "static" | "dark";
@@ -327,6 +332,10 @@ export const api = {
   showNight: (what: "goodnight" | "pattern") => request<{ ok: boolean }>("POST", "/api/picture/night", { what }),
   startScan: () => request<Status["scan"]>("POST", "/api/library/scan/start"),
   welcome: (change: { done?: string; open?: false }) => request<{ welcome: Status["welcome"] }>("PUT", "/api/welcome", change),
+  tmdb: () => request<TmdbState>("GET", "/api/tmdb"),
+  connectTmdb: (api_key: string) => request<TmdbState>("PUT", "/api/tmdb", { api_key }),
+  disconnectTmdb: () => request<TmdbState>("DELETE", "/api/tmdb"),
+  entry: (id: number) => request<Entry>("GET", `/api/schedule/entries/${id}`),
   backupUrl: "/api/backup",
   backups: () => request<BackupState>("GET", "/api/backups"),
   backupSummary: (name: string) => request<BackupSummary>("GET", `/api/backups/summary?name=${encodeURIComponent(name)}`),

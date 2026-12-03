@@ -30,7 +30,7 @@ export function BackupPanel() {
         <button type="button" className="primary" onClick={download}>Download backup</button>
         <button type="button" onClick={() => { load(); setOpen(true); }}>Restore…</button>
       </div>
-      <p className="dim small">No video files are in it, including ads and station IDs kept on the SD card. Neither are your AI and Jellyfin keys.</p>
+      <p className="dim small">No video files are in it, including ads and station IDs kept on the SD card. Neither are your AI, Jellyfin and TMDB keys.</p>
       {r && Date.now() / 1000 - r.at < RECENT_S && (
         <div className="setting-next">
           {r.ok ? <p className="small">Restored the backup from {when(r.created!)}.</p>

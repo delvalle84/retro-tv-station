@@ -76,7 +76,7 @@ def build_router(cfg: Config) -> APIRouter:
             coverage = conn.execute("SELECT MAX(end_ts) FROM schedule_entry").fetchone()[0]
         return {
             "server_time": now, "tz_offset_s": tz_offset(now), "coverage_end": coverage,
-            "entries": [e.to_dict() for e in entries],
+            "entries": [e.to_dict() | {"credits": None} for e in entries],     # left out to keep this small; each entry has its own
             "block_colors": {b.name: b.color for b in blocks if b.color},
         }
 

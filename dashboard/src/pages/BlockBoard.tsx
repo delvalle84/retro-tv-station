@@ -6,8 +6,9 @@
 import { Welcome } from "./Welcome";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
-import { episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
-import { StationStatus, subline, synopsis, TransmitterLog } from "./OnAir";
+import { dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
+import { Cast, directedBy, story } from "./Credits";
+import { StationStatus, subline, TransmitterLog } from "./OnAir";
 import { getBoardMode, setBoardMode, type BoardMode } from "../boardMode";
 import { useStation, useTick } from "../station";
 
@@ -44,6 +45,8 @@ function until(sec: number): string {
 }
 
 const showName = (e: Entry) => e.series_title ?? e.title;
+/** The line under the title: year or episode, how long a film is, and who directed it. */
+const facts = (e: Entry) => [subline(e), !e.series_title && e.kind === "program" && e.media_duration ? dur(e.media_duration) : "", directedBy(e)].filter(Boolean).join(" · ");
 
 /** Whether the station is really on the air, as far as the board can tell. Orange "live" styling is only for
  *  "live"; the other states say plainly what's wrong instead of implying the schedule is airing. */
@@ -208,10 +211,10 @@ export function BlockBoard() {
             <h1 className="bb-hero__title" id="bb-now-title">
               {featured ? showName(featured) : status ? "Off the air" : "Acquiring signal…"}
             </h1>
-            {featured && subline(featured) && <p className="bb-hero__sub">{subline(featured)}</p>}
+            {featured && facts(featured) && <p className="bb-hero__sub">{facts(featured)}</p>}
             {featured?.info && (
               <p className={`bb-hero__info ${fullInfo ? "is-open" : ""}`} onClick={() => setFullInfo((v) => !v)}>
-                {synopsis(featured)}
+                {story(featured).plot}
               </p>
             )}
             {span && (
@@ -228,6 +231,7 @@ export function BlockBoard() {
                 </dl>
               </div>
             )}
+            {featured && <Cast entry={featured} />}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>
         </section>
@@ -245,7 +249,7 @@ export function BlockBoard() {
                 </div>
                 <h2 className="bb-next__title">{showName(upNext)}</h2>
                 {subline(upNext) && <p className="bb-next__sub">{subline(upNext)}</p>}
-                {upNext.info && <p className="bb-next__info">{synopsis(upNext)}</p>}
+                {upNext.info && <p className="bb-next__info">{story(upNext).plot}</p>}
               </div>
             </article>
           ) : (

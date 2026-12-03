@@ -1,4 +1,5 @@
 // TV Guide: one column per day on a shared time ruler, like a printed weekly listings grid.
+import { Cast, story } from "./Credits";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Entry, type Guide, type Media } from "../api";
 import { dayHm, dur, episodeLabel, hm, KIND_LABEL, pad, shortDate, stationMidnight } from "../format";
@@ -193,7 +194,10 @@ export function blockColor(name: string | null, colors?: Record<string, string>,
 function Inspector({ item, onClose, onChanged }: { item: Item; onClose: () => void; onChanged: () => void }) {
   const { tz, act, serverNow } = useStation();
   const [replacing, setReplacing] = useState(false);
-  const e = item.entries[0];
+  const listed = item.entries[0];
+  const [full, setFull] = useState<Entry | null>(null);      // with its cast, which the guide's list leaves out
+  useEffect(() => { let current = true; api.entry(listed.id).then((x) => current && setFull(x), () => undefined); return () => { current = false; }; }, [listed.id]);
+  const e = full && full.media_id === listed.media_id ? { ...listed, credits: full.credits } : listed;
   const now = serverNow();
   const isFuture = e.start > now;
   const onAir = now >= e.start && now < e.end;
@@ -236,10 +240,12 @@ function Inspector({ item, onClose, onChanged }: { item: Item; onClose: () => vo
         <dl className="kv">
           <dt>Airs</dt><dd className="mono">{dayHm(e.start, tz)} → {hm(e.end, tz)}</dd>
           <dt>Length</dt><dd className="mono">{dur(e.duration)}</dd>
+          {!!e.credits?.director.length && <><dt>Director</dt><dd>{e.credits.director.join(", ")}</dd></>}
           <dt>Block</dt><dd>{e.block ?? "—"}</dd>
           <dt>Source</dt><dd>{e.source === "director" ? "AI director's pick" : e.source !== "generator" ? "Manual override" : "Programming generator"}{e.locked ? " · locked" : ""}</dd>
         </dl>
-        {e.info && <p className="synopsis">{e.info}</p>}
+        {e.info && <p className="synopsis">{story(e).plot}</p>}
+        <Cast entry={e} />
         <div className="reason"><span className="label">Why this is on</span>{e.reason ?? "No reason recorded."}</div>
 
         {replacing ? (

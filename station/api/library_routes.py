@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from station import db
 from station.config import Config
+from station.library.credits import BY_NAME
 from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
 from station.library.scanner import series_id_for
 from station.library.thumbs import ensure_thumbnail
@@ -104,7 +105,7 @@ def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRout
         now = time.time()
         where, params = ["1=1"], {"now": now}
         if q:
-            where.append("(m.title LIKE :q OR s.title LIKE :q OR m.tags LIKE :q OR m.path LIKE :q)")
+            where.append(f"(m.title LIKE :q OR s.title LIKE :q OR m.tags LIKE :q OR m.path LIKE :q OR {BY_NAME})")
             params["q"] = f"%{q}%"
         if kind:
             where.append("m.kind = :kind"); params["kind"] = kind
@@ -181,6 +182,8 @@ def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRout
                 metadata_keys = {"title", "kind", "year", "season", "episode", "series_id"}
                 if metadata_keys & sets.keys():
                     sets["user_edited"] = 1  # rescans will no longer overwrite name-derived fields
+                if {"title", "year", "season", "episode", "series_id"} & sets.keys():
+                    sets["credits"] = sets["credits_at"] = None      # it may be another film now: looked up again
                 cols = ", ".join(f"{k} = :{k}" for k in sets)
                 conn.execute(f"UPDATE media SET {cols} WHERE id = :id", sets | {"id": media_id})
             if "collection_ids" in data:

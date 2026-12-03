@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (
@@ -169,6 +169,11 @@ MIGRATIONS: dict[int, str] = {
     -- when there are none. bars_at is set once the file has been looked at.
     ALTER TABLE media ADD COLUMN bars TEXT;
     ALTER TABLE media ADD COLUMN bars_at REAL;
+    """,
+    8: """
+    -- Director and cast as JSON (library/credits.py), from TMDB or Jellyfin. credits_at is set once it's been looked up.
+    ALTER TABLE media ADD COLUMN credits TEXT;
+    ALTER TABLE media ADD COLUMN credits_at REAL;
     """,
 }
 

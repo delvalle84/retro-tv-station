@@ -94,7 +94,7 @@ to `/opt/uhf13/config/station.toml`.
 **Backup:** Settings has **Download backup**, one small file with your blocks, collections, schedule and settings. Keep a copy off the Pi,
 because SD cards do fail. On a new card, install the station again, connect the drive and use **Restore** there. It finds your library folder
 even if the drive has another name now. Video files aren't included, so copy anything you put in `/opt/uhf13/media` yourself, and
-paste your AI and Jellyfin keys in again. The station also keeps a copy a day for a week, for undoing a mistake.
+paste your AI, Jellyfin and TMDB keys in again. The station also keeps a copy a day for a week, for undoing a mistake.
 
 The version before the current one is kept in `/opt/uhf13/station.previous`.
 

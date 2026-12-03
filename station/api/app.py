@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from station import __version__, db, welcome
 from station import settings as saved_settings
-from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes
+from station.api import backup_routes, director_routes, jellyfin_routes, library_routes, programming_routes, tmdb_routes
 from station.director.agent import Director, DirectorUnavailable
 from station.director.media_info import InfoWriter
 from station.director.meetings import Meetings
@@ -23,6 +23,7 @@ from station.library import jellyfin as jf
 from station.library.levels import LOCAL
 from station.library.probe import ProbeToolMissing
 from station.library.scan_job import LibraryScan, ScanBusy
+from station.library.tmdb import Tmdb
 from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.scheduling import timeline
@@ -43,13 +44,15 @@ def guide_until(now: float) -> float:
 
 def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Director | None = None,
                meetings: Meetings | None = None, jellyfin: jf.JellyfinSource | None = None,
-               updater: Updater | None = None, library_scan: LibraryScan | None = None) -> FastAPI:
+               updater: Updater | None = None, library_scan: LibraryScan | None = None,
+               tmdb: Tmdb | None = None) -> FastAPI:
     app = FastAPI(title=f"{cfg.station.name} Station API", version=__version__)
     jellyfin = jellyfin or jf.JellyfinSource(cfg)
     updater = updater or Updater(cfg)
     library_scan = library_scan or LibraryScan(cfg, jellyfin)
     app.include_router(library_routes.build_router(cfg, jellyfin))
     app.include_router(jellyfin_routes.build_router(jellyfin))
+    app.include_router(tmdb_routes.build_router(tmdb or Tmdb(cfg)))
     app.include_router(programming_routes.build_router(cfg))
     app.include_router(backup_routes.build_router(cfg))
     director = director or Director(cfg)
@@ -83,7 +86,7 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             "on_air": on_air,
             "next_program": next_program,
             # The rest of today's programs after the next one; notes left out to keep this small.
-            "later": [e.to_dict() | {"info": None} for e in later],
+            "later": [e.to_dict() | {"info": None, "credits": None} for e in later],
             "engine": engine.snapshot() if engine else None,
             "library": {"counts": library, "unavailable": unavailable},
             "schedule": {"coverage_end": coverage_end},

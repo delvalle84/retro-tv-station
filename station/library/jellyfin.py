@@ -153,7 +153,7 @@ class Client:
         while True:
             page = self.get("/Items", {
                 "parentId": library_id, "recursive": "true", "includeItemTypes": "Movie,Episode",
-                "fields": "Overview,Genres,MediaStreams", "enableUserData": "false", "enableImages": "false",
+                "fields": "Overview,Genres,MediaStreams,People,ProviderIds", "enableUserData": "false", "enableImages": "false",
                 "sortBy": "SortName", "startIndex": len(out), "limit": PAGE,
             })
             got = page.get("Items", [])
@@ -182,6 +182,18 @@ class Client:
 
 
 # ---- library rows -----------------------------------------------------------------------------
+
+
+def _credits(item: dict) -> str | None:
+    """Director and cast as Jellyfin has them. None when it has neither, and TMDB may be asked instead."""
+    people = [p for p in item.get("People") or [] if isinstance(p, dict) and p.get("Name")]
+    director = [str(p["Name"]) for p in people if p.get("Type") == "Director"][:3]
+    cast = [[str(p["Name"]), str(p.get("Role") or "")] for p in people if p.get("Type") in ("Actor", "GuestStar")][:8]
+    if not director and not cast:
+        return None
+    tmdb = str((item.get("ProviderIds") or {}).get("Tmdb") or "")
+    return json.dumps({"director": director, "cast": cast, "tmdb": f"movie/{tmdb}" if item.get("Type") == "Movie" and tmdb.isdigit() else None,
+                       "wikidata": None, "source": "jellyfin"}, ensure_ascii=False)
 
 
 def _note(overview: str | None) -> str | None:
@@ -221,7 +233,7 @@ def _row(item: dict) -> dict:
         "width": video.get("Width"), "height": video.get("Height"),
         "video_codec": video.get("Codec"), "audio_codec": audio.get("Codec"),
         "tags": json.dumps(sorted({str(g).strip().lower() for g in item.get("Genres") or [] if str(g).strip()})),
-        "info": _note(item.get("Overview")),
+        "info": _note(item.get("Overview")), "credits": _credits(item),
     }
 
 
@@ -267,6 +279,7 @@ def store(conn: sqlite3.Connection, by_library: dict[str, list[dict]]) -> dict[s
                          "year = :year WHERE path = :path AND user_edited = 0", row)
             conn.execute("UPDATE media SET info = :info, info_source = 'jellyfin' WHERE path = :path AND :info IS NOT NULL "
                          "AND (info IS NULL OR info_source = 'jellyfin')", row)
+            conn.execute("UPDATE media SET credits = :credits, credits_at = :now WHERE path = :path AND :credits IS NOT NULL", row | {"now": now})
     counts["total"] = len(seen)
     for path, available in had.items():
         if available and path not in seen:
