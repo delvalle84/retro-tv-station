@@ -65,6 +65,10 @@ class Player(ABC):
     def overlay(self, ass: str | None, width: int = 0, height: int = 0) -> None:
         """Draw ASS events, laid out for a width x height screen, over the video; None takes them away. Optional."""
 
+    def subtitle_sample(self, path: str, show: bool) -> bool:
+        """Put the subtitle file `path` on screen in place of the program's own subtitles, or give those back. Optional."""
+        return False
+
     def snapshot(self, path: str) -> bool:
         """Save the video frame on screen as an image at `path` (format from its extension).
         Optional: False when the player can't, and the dashboard shows the poster still instead."""

@@ -184,6 +184,17 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             raise HTTPException(status_code=409, detail=str(e))
         return {"ok": True}
 
+    @app.post("/api/picture/subtitles")
+    def show_subtitles():
+        """Show a sample subtitle on the TV for a few seconds."""
+        if engine is None:
+            raise HTTPException(status_code=409, detail="The station isn't running")
+        try:
+            engine.show_subtitles_now()
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        return {"ok": True}
+
     @app.post("/api/picture/night")
     def show_night(what: str = Body(..., embed=True)):
         """Show the goodnight card or the test pattern on the TV for a few seconds."""

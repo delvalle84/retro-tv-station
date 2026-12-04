@@ -57,7 +57,8 @@ def _white_limit_shader(percent: int) -> str:
 class MpvPlayer(Player):
     name = "mpv"
 
-    _can_trim = True              # until it turns out to be an mpv without video-crop
+    _unknown: frozenset = frozenset()      # properties this mpv turned out not to have, such as video-crop before 0.36
+    _own_subtitle: object = False          # the program's own subtitle track, while a sample is in its place
 
     def __init__(self, cfg: PlayoutConfig, title: str, log_dir: Path):
         self.cfg = cfg
@@ -116,7 +117,7 @@ class MpvPlayer(Player):
         self.stop()
         self._white_limit = 100
         self._leveller = 0
-        self._can_trim = True
+        self._unknown = frozenset()
         if os.name != "nt":
             try:
                 os.unlink(self.ipc_path)
@@ -146,8 +147,9 @@ class MpvPlayer(Player):
                 time.sleep(0.1)
         log.info("mpv started (pid %s)", self._proc.pid)
         # Set here rather than as an argument: an mpv too old to know it would refuse to start.
-        if self.command("set_property", "osd-fonts-dir", str(FONT_DIR)).get("error") != "success":
-            log.warning("This mpv can't load the station's own fonts; title cards use the system's")
+        for prop, what in (("osd-fonts-dir", "title cards"), ("sub-fonts-dir", "subtitles")):
+            if self.command("set_property", prop, str(FONT_DIR)).get("error") != "success":
+                log.warning("This mpv can't load the station's own fonts; %s use the system's", what)
 
     def _connect(self) -> None:
         if os.name == "nt":
@@ -243,20 +245,36 @@ class MpvPlayer(Player):
                 self._leveller = leveller
             else:
                 log.warning("mpv rejected the volume leveller: %s", reply.get("error"))
-        if not self._can_trim:
-            properties.pop("video-crop", None)
         for prop, value in properties.items():
+            if prop in self._unknown:
+                continue
             reply = self.command("set_property", prop, value)
             if reply.get("error") not in (None, "success"):
                 log.warning("mpv rejected %s=%s: %s", prop, value, reply.get("error"))
-                if prop == "video-crop":         # mpv before 0.36
-                    self._can_trim = False
+                if reply.get("error") == "property not found":
+                    self._unknown |= {prop}      # said once is enough
 
     def overlay(self, ass: str | None, width: int = 0, height: int = 0) -> None:
         if ass is None:
             self.command("osd-overlay", OVERLAY_ID, "none", "")
         else:
             self.command("osd-overlay", OVERLAY_ID, "ass-events", ass, width, height, 10, False, False)
+
+    def subtitle_sample(self, path: str, show: bool) -> bool:
+        tracks = self.command("get_property", "track-list").get("data") or []
+        mine = [t["id"] for t in tracks if t.get("type") == "sub" and t.get("external-filename") == path]
+        if show:
+            if mine:
+                return True
+            own = next((t["id"] for t in tracks if t.get("type") == "sub" and t.get("selected")), "no")
+            if self.command("sub-add", path, "select").get("error") != "success":
+                return False
+            self._own_subtitle = own
+        elif mine:       # otherwise another program has started since, and took the sample away
+            for i in mine:
+                self.command("sub-remove", i)
+            self.set("sid", self._own_subtitle)
+        return True
 
     def snapshot(self, path: str) -> bool:
         # "video": the decoded frame alone, without subtitles or on-screen text, at the video's size.

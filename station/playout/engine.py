@@ -20,7 +20,7 @@ from typing import Callable
 from station import db
 from station.config import Config
 from station.library.jellyfin import JellyfinError, JellyfinSource, is_remote
-from station.playout import night, picture, titlecard
+from station.playout import night, picture, subtitles, titlecard
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 from station.scheduling import signoff, timeline
 from station.scheduling.blocks import prune_expired
@@ -79,6 +79,7 @@ class PlayoutEngine:
 
         self._player_ready = False
         self._current: TimelineEntry | None = None
+        self._subtitle_timer: threading.Timer | None = None
         self._picture_entry: TimelineEntry | None = None   # the program the picture is corrected for
         self._current_key: object = _UNSET
         self._airing_id: int | None = None
@@ -484,6 +485,26 @@ class PlayoutEngine:
             frames = {i: self._night_drawing(conn, sample, what, 0, s, i / titlecard.FADE_STEPS) for i in range(1, titlecard.FADE_STEPS + 1)}
         self._night_key = None           # if it's night now, what was there is drawn again afterwards
         self._show_card(lambda fade: frames[max(1, round(fade * titlecard.FADE_STEPS))] or full, titlecard.BOARD_SAMPLE_S)
+
+    def show_subtitles_now(self) -> None:
+        """Show a made-up subtitle on the TV for a moment, so the style can be judged when nothing on air has any."""
+        with self._state_lock:
+            entry = self._current if self.mode == "on_air" else None
+        if entry is None or entry.is_slate or not self._player_ready:
+            raise ValueError("Subtitles show over a program, and nothing is playing right now")
+        if self._subtitle_timer:
+            self._subtitle_timer.cancel()
+        if not self.player.subtitle_sample(str(subtitles.SAMPLE), True):
+            raise ValueError("The player couldn't show it")
+        self._subtitle_timer = threading.Timer(subtitles.SAMPLE_S, self._end_subtitle_sample)
+        self._subtitle_timer.daemon = True
+        self._subtitle_timer.start()
+
+    def _end_subtitle_sample(self) -> None:
+        try:
+            self.player.subtitle_sample(str(subtitles.SAMPLE), False)
+        except Exception as e:       # the player has gone, and the sample with it
+            log.debug("Couldn't take the subtitle sample away: %s", e)
 
     # ---- transitions --------------------------------------------------------------------------
 

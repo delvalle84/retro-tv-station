@@ -25,4 +25,4 @@ version = { attr = "station.__version__" }
 include = ["station*"]
 
 [tool.setuptools.package-data]
-station = ["web/*", "playout/*.glsl", "fonts/*"]
+station = ["web/*", "playout/*.glsl", "playout/*.srt", "fonts/*"]

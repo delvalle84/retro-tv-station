@@ -1,5 +1,5 @@
 """Picture and sound adjustments for the CRT: black-and-white, sharpening, contrast, brightness, gamma, white
-limit, how widescreen fits the screen, volume levelling, and the title card.
+limit, how widescreen fits the screen, volume levelling, subtitles, and the title card.
 
 All of them are mpv properties that change live while a program plays, so the dashboard can toggle
 them and the TV updates within a second. They're saved to data/picture.json and re-applied whenever
@@ -13,6 +13,7 @@ import logging
 import math
 from pathlib import Path
 
+from station.playout import subtitles
 from station.playout.night import PATTERNS, SHOWS
 from station.playout.titlecard import STYLES
 
@@ -39,10 +40,13 @@ FIELDS: dict[str, tuple[float, float, float]] = {
     "title_card": (0, 0, 1),        # show what's on, and what's next, as a program starts (titlecard.py)
     # A full screen of the next few programs, in place of stand-by, during breaks: 0 = never, 1 = most of the time, 2 = always.
     "coming_up": (0, 0, 2),
+    "subtitle_size": (100, 70, 160),   # % of normal
+    "subtitle_height": (6, 0, 40),     # how far up from the bottom, in % of the screen
     "night_sound": (0, 0, 1),       # a quiet tone with the test pattern, and a hiss with the static, while off the air
 }
 # The first is the default.
-CHOICES = {"title_card_style": tuple(STYLES), "night_show": SHOWS, "night_pattern": tuple(PATTERNS)}
+CHOICES = {"title_card_style": tuple(STYLES), "night_show": SHOWS, "night_pattern": tuple(PATTERNS),
+           "subtitle_style": tuple(subtitles.STYLES)}
 FILLS = (0.0, 0.5, 1.0)
 
 # FFmpeg's dynaudnorm follows the level over a few seconds (f = step in ms, g = how many steps it looks across), so
@@ -164,6 +168,7 @@ def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None 
         "panscan": settings["fill"] if fill is None else fill,
         "video-crop": bars if bars and settings["trim_bars"] else "",
         **{f"video-margin-ratio-{side}": settings["margin"] / 200 for side in ("left", "right", "top", "bottom")},
+        **subtitles.mpv_properties(settings["subtitle_style"], settings["subtitle_size"], settings["subtitle_height"], settings["white_limit"]),
         # Not mpv properties: the player turns them into a shader and an audio filter (see MpvPlayer.apply_picture).
         "white_limit": round(settings["white_limit"]),
         "leveller": settings["leveller"],

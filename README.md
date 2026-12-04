@@ -51,6 +51,7 @@ director in plain English.
   hide the edges; and a limit on full white, which buzzes in the sound over coax. Auto picture evens out each program from its own
   measured levels, black bars recorded into a file are trimmed, and a volume leveller keeps ads from blaring after a quiet film.
   How widescreen fits the 4:3 screen is remembered per film or show. It all changes live while you watch, with no restart.
+- **Subtitles an old set can show.** Four styles, with the size and height to suit your tube, adjusted while you watch.
 - **Title cards, if you want them.** What's on and what's next as a program starts, and what's coming up during breaks, in four period styles
   from a late-movie card to a line of the TV listings.
 - **Plays from Jellyfin too.** Films and shows on a [Jellyfin](https://jellyfin.org) server join the schedule, with your own files

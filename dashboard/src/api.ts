@@ -35,6 +35,7 @@ export interface Entry {
 export interface Credits { director: string[]; cast: [string, string][]; links: { name: string; url: string }[] }
 
 export type TitleCardStyle = "feature" | "lower_third" | "listing" | "pattern";
+export type SubtitleStyle = "outline" | "shadow" | "film" | "band";
 export type NightShow = "pattern_dark" | "pattern" | "static" | "dark";
 export type NightPattern = "transmitter" | "monoscope" | "electronic";
 export interface Picture {
@@ -55,6 +56,9 @@ export interface Picture {
   night_show: NightShow;       // what the TV shows while the station is off the air
   night_pattern: NightPattern;
   night_sound: boolean;
+  subtitle_style: SubtitleStyle;
+  subtitle_size: number;       // % of normal
+  subtitle_height: number;     // % of the screen up from the bottom
 }
 
 /** The automatic correction for the program on air. */
@@ -357,6 +361,7 @@ export const api = {
   picture: () => request<PictureState>("GET", "/api/picture"),
   setProgramFill: (fill: number | null) => request<PictureState>("PUT", "/api/picture/program", { fill }),
   showTitleCard: (board: boolean) => request<{ ok: true }>("POST", "/api/picture/title-card", { board }),
+  showSubtitles: () => request<{ ok: true }>("POST", "/api/picture/subtitles"),
   setPicture: (update: Partial<Picture>) => request<PictureState>("PUT", "/api/picture", update),
 
   override: (media_id: number, start_ts?: number) =>
