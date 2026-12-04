@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Picture, type PictureState } from "../api";
 import { useStation } from "../station";
 import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor";
@@ -46,11 +46,6 @@ function PicturePanel() {
   const timer = useRef<number>();
   const pending = useRef<Partial<Picture>>({});
   useEffect(() => { api.picture().then((s) => { setState(s); setDraft(s.settings); }); }, []);
-  // The getting-started list links straight here.
-  const ready = !!state;
-  useEffect(() => {
-    if (ready && window.location.hash.includes("show=picture")) document.getElementById("settings-picture")?.scrollIntoView();
-  }, [ready]);
   // Keep "what Auto is doing now" and the measuring progress current; leave the controls alone.
   useEffect(() => {
     const id = window.setInterval(() => api.picture().then((s) => setState((old) => old && { ...s, settings: old.settings })), 10000);
@@ -77,88 +72,90 @@ function PicturePanel() {
 
   return (
     <Panel title="CRT picture and sound" aside={state.live ? "Live" : "Station offline"}>
-      <div className="field">
-        <span className="label">Black &amp; white signal</span>
-        <div><Segmented label="Black and white signal" value={draft.black_and_white ? "on" : "off"}
-                        options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
-                        onChange={(v) => change({ black_and_white: v === "on" })} /></div>
-        <span className="hint">Sends no color. On a black-and-white set this removes the fine shimmering dots along edges.</span>
-      </div>
-      <div className="field">
-        <span className="label">Auto picture</span>
-        <div><Segmented label="Auto picture" value={draft.auto ? "on" : "off"}
-                        options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
-                        onChange={(v) => change({ auto: v === "on" })} /></div>
-        <span className="hint">
-          Evens out each program from its own measured darks and brights, and sharpens HD sources less.
-          The settings below then fine-tune on top, for the TV itself.
-        </span>
-        <AutoStatus state={state} on={draft.auto} />
-      </div>
-      <div className="field">
-        <span className="label">Widescreen programs</span>
-        <div><Segmented label="Widescreen programs" value={String(draft.fill)} options={FILLS} onChange={(v) => change({ fill: Number(v) })} /></div>
-        <span className="hint">Whole shows everything, with bars above and below. Fill has no bars but loses the sides. Older 4:3 programs fill the screen either way.</span>
-      </div>
-      {state.program && (
+      <div className="field-grid">
         <div className="field">
-          <span className="label">For {state.program.title}{state.program.series ? " (every episode)" : ""}</span>
-          <div><Segmented label={`Widescreen for ${state.program.title}`} value={String(state.program.fill ?? "")} options={[{ value: "", label: "Default" }, ...FILLS]}
-                          onChange={async (v) => {
-                            const s = await act("Picture updated", () => api.setProgramFill(v === "" ? null : Number(v)));
-                            if (s) setState(s);
-                          }} /></div>
-          <span className="hint">On now. Remembered for next time; Default follows the setting above.</span>
+          <span className="label">Black &amp; white signal</span>
+          <div><Segmented label="Black and white signal" value={draft.black_and_white ? "on" : "off"}
+                          options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                          onChange={(v) => change({ black_and_white: v === "on" })} /></div>
+          <span className="hint">Sends no color. On a black-and-white set this removes the fine shimmering dots along edges.</span>
         </div>
-      )}
-      <div className="field">
-        <span className="label">Trim recorded black bars</span>
-        <div><Segmented label="Trim recorded black bars" value={draft.trim_bars ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
-                        onChange={(v) => change({ trim_bars: v === "on" })} /></div>
-        <span className="hint">
-          Some files have black bars saved in the picture, so it comes out small on the TV. This cuts them off and shows the rest as large as it fits.
-          {state.bars.found > 0 && ` Found in ${state.bars.found.toLocaleString()} title${state.bars.found === 1 ? "" : "s"}.`}
-          {state.bars.done < state.bars.total && ` Still looking: ${state.bars.done.toLocaleString()} of ${state.bars.total.toLocaleString()}.`}
-        </span>
-      </div>
-      <div className="field">
-        <span className="label">Screen edge margin</span>
-        <div><Segmented label="Screen edge margin" value={String(draft.margin)}
-                        options={[{ value: "0", label: "Off" }, { value: "5", label: "5%" }, { value: "10", label: "10%" }]}
-                        onChange={(v) => change({ margin: Number(v) })} /></div>
-        <span className="hint">Old sets hide the outer edge of the picture. This draws it a little smaller, so titles and captions aren't cut off.</span>
-      </div>
-      <div className="field">
-        <span className="label">Volume leveller</span>
-        <div><Segmented label="Volume leveller" value={String(draft.leveller)}
-                        options={[{ value: "0", label: "Off" }, { value: "1", label: "Normal" }, { value: "2", label: "Loud" }]}
-                        onChange={(v) => change({ leveller: Number(v) })} /></div>
-        <span className="hint">Brings quiet programs up and loud ads down so they sound alike. Loud also evens out each program, for a small speaker. The sound can skip for a moment when you change it.</span>
-      </div>
-      <div className="field">
-        <span className="label">Sharpening</span>
-        <div><Segmented label="Sharpening" value={String(draft.sharpen)} options={SHARPEN}
-                        onChange={(v) => change({ sharpen: Number(v) })} /></div>
-        <span className="hint">Crisper edges after the analog blur. Too much draws bright halos around outlines.</span>
-      </div>
-      {SLIDERS.map(({ key, label, hint }) => (
-        <div className="field" key={key}>
-          <label className="label" htmlFor={`pic-${key}`}>{label}
-            <span className="mono slider-value">{draft[key] > 0 ? `+${draft[key]}` : draft[key]}</span></label>
-          <input id={`pic-${key}`} type="range" min={-30} max={30} step={1} value={draft[key]}
-                 onChange={(e) => change({ [key]: Number(e.target.value) }, 200)} />
-          <span className="hint">{hint}</span>
+        <div className="field">
+          <span className="label">Auto picture</span>
+          <div><Segmented label="Auto picture" value={draft.auto ? "on" : "off"}
+                          options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                          onChange={(v) => change({ auto: v === "on" })} /></div>
+          <span className="hint">
+            Evens out each program from its own measured darks and brights, and sharpens HD sources less.
+            The settings below then fine-tune on top, for the TV itself.
+          </span>
+          <AutoStatus state={state} on={draft.auto} />
         </div>
-      ))}
-      <div className="field">
-        <label className="label" htmlFor="pic-white">White limit
-          <span className="mono slider-value">{draft.white_limit >= 100 ? "Off" : `${draft.white_limit}%`}</span></label>
-        <input id="pic-white" type="range" min={70} max={100} step={1} value={draft.white_limit}
-               onChange={(e) => change({ white_limit: Number(e.target.value) }, 400)} />
-        <span className="hint">
-          Keeps the brightest parts below full white; the rest of the picture is untouched. Full white can buzz
-          in the sound over the coax hookup. Try 90%, and lower it if bright scenes still buzz.
-        </span>
+        <div className="field">
+          <span className="label">Widescreen programs</span>
+          <div><Segmented label="Widescreen programs" value={String(draft.fill)} options={FILLS} onChange={(v) => change({ fill: Number(v) })} /></div>
+          <span className="hint">Whole shows everything, with bars above and below. Fill has no bars but loses the sides. Older 4:3 programs fill the screen either way.</span>
+        </div>
+        {state.program && (
+          <div className="field">
+            <span className="label">For {state.program.title}{state.program.series ? " (every episode)" : ""}</span>
+            <div><Segmented label={`Widescreen for ${state.program.title}`} value={String(state.program.fill ?? "")} options={[{ value: "", label: "Default" }, ...FILLS]}
+                            onChange={async (v) => {
+                              const s = await act("Picture updated", () => api.setProgramFill(v === "" ? null : Number(v)));
+                              if (s) setState(s);
+                            }} /></div>
+            <span className="hint">On now. Remembered for next time; Default follows the setting above.</span>
+          </div>
+        )}
+        <div className="field">
+          <span className="label">Trim recorded black bars</span>
+          <div><Segmented label="Trim recorded black bars" value={draft.trim_bars ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                          onChange={(v) => change({ trim_bars: v === "on" })} /></div>
+          <span className="hint">
+            Some files have black bars saved in the picture, so it comes out small on the TV. This cuts them off and shows the rest as large as it fits.
+            {state.bars.found > 0 && ` Found in ${state.bars.found.toLocaleString()} title${state.bars.found === 1 ? "" : "s"}.`}
+            {state.bars.done < state.bars.total && ` Still looking: ${state.bars.done.toLocaleString()} of ${state.bars.total.toLocaleString()}.`}
+          </span>
+        </div>
+        <div className="field">
+          <span className="label">Screen edge margin</span>
+          <div><Segmented label="Screen edge margin" value={String(draft.margin)}
+                          options={[{ value: "0", label: "Off" }, { value: "5", label: "5%" }, { value: "10", label: "10%" }]}
+                          onChange={(v) => change({ margin: Number(v) })} /></div>
+          <span className="hint">Old sets hide the outer edge of the picture. This draws it a little smaller, so titles and captions aren't cut off.</span>
+        </div>
+        <div className="field">
+          <span className="label">Volume leveller</span>
+          <div><Segmented label="Volume leveller" value={String(draft.leveller)}
+                          options={[{ value: "0", label: "Off" }, { value: "1", label: "Normal" }, { value: "2", label: "Loud" }]}
+                          onChange={(v) => change({ leveller: Number(v) })} /></div>
+          <span className="hint">Brings quiet programs up and loud ads down so they sound alike. Loud also evens out each program, for a small speaker. The sound can skip for a moment when you change it.</span>
+        </div>
+        <div className="field">
+          <span className="label">Sharpening</span>
+          <div><Segmented label="Sharpening" value={String(draft.sharpen)} options={SHARPEN}
+                          onChange={(v) => change({ sharpen: Number(v) })} /></div>
+          <span className="hint">Crisper edges after the analog blur. Too much draws bright halos around outlines. Full HD files don't need it and skip it.</span>
+        </div>
+        {SLIDERS.map(({ key, label, hint }) => (
+          <div className="field" key={key}>
+            <label className="label" htmlFor={`pic-${key}`}>{label}
+              <span className="mono slider-value">{draft[key] > 0 ? `+${draft[key]}` : draft[key]}</span></label>
+            <input id={`pic-${key}`} type="range" min={-30} max={30} step={1} value={draft[key]}
+                   onChange={(e) => change({ [key]: Number(e.target.value) }, 200)} />
+            <span className="hint">{hint}</span>
+          </div>
+        ))}
+        <div className="field">
+          <label className="label" htmlFor="pic-white">White limit
+            <span className="mono slider-value">{draft.white_limit >= 100 ? "Off" : `${draft.white_limit}%`}</span></label>
+          <input id="pic-white" type="range" min={70} max={100} step={1} value={draft.white_limit}
+                 onChange={(e) => change({ white_limit: Number(e.target.value) }, 400)} />
+          <span className="hint">
+            Keeps the brightest parts below full white; the rest of the picture is untouched. Full white can buzz
+            in the sound over the coax hookup. Try 90%, and lower it if bright scenes still buzz.
+          </span>
+        </div>
       </div>
       <div className="controls">
         <button type="button" disabled={isDefault} onClick={() => change(defaults)}>Reset to normal</button>
@@ -178,35 +175,68 @@ function AutoStatus({ state, on }: { state: PictureState; on: boolean }) {
   if (a && !a.measured) now = `${a.title}: not measured yet, shown as is.`;
   else if (a) {
     const parts = [`contrast ${signed(a.contrast)}`, `brightness ${signed(a.brightness)}`, `gamma ${signed(a.gamma)}`];
-    if (a.sharpen_scale < 1) parts.push(`sharpening ×${a.sharpen_scale}`);
+    if (a.sharpen_scale < 1) parts.push(a.sharpen_scale ? `sharpening ×${a.sharpen_scale}` : "no sharpening (full HD)");
     now = `${a.title}: ${parts.join(", ")}`;
   }
   return <p className={`auto-status mono small ${on ? "" : "off"}`}>{on ? "Now" : "Would apply"} — {now}{progress}</p>;
 }
 
+const TABS = [
+  { id: "picture", label: "Picture" },
+  { id: "screen", label: "On screen" },
+  { id: "night", label: "Night" },
+  { id: "station", label: "Station" },
+  { id: "system", label: "System" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/** The open tab is in the address, so a reload, the back button and links from other pages all land on it. */
+function useTab(): Tab {
+  const read = (): Tab => {
+    const id = new URLSearchParams(window.location.hash.split("?")[1]).get("tab");
+    return TABS.find((t) => t.id === id)?.id ?? "picture";
+  };
+  const [tab, setTab] = useState<Tab>(read);
+  useEffect(() => {
+    const on = () => setTab(read());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return tab;
+}
+
 export function SettingsPage() {
   const { act } = useStation();
+  const tab = useTab();
+  // Every tab stays loaded, so an unsaved change or a "rebuild now" reminder is still there after a look at another.
+  const page = (id: Tab, children: ReactNode) => <div className="settings-tab" hidden={tab !== id}>{children}</div>;
 
   return (
     <div className="settings-page">
       <UpdatePanel />
-      <SystemInfo />
-      <Panel num="00" title="Station actions">
-        <div className="controls">
-          <button type="button" onClick={() => act("Library scan", api.scan, (r) => r.summary)}>Rescan library</button>
-          <button type="button" onClick={() => confirm("Rebuild every program after the one on air now? Manual overrides are kept.")
-            && act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)}>Rebuild schedule</button>
-          <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>Restart player</button>
+      <nav className="settings-tabs" aria-label="Settings">
+        {TABS.map((t) => <a key={t.id} href={`#/settings?tab=${t.id}`} aria-current={tab === t.id ? "page" : undefined}>{t.label}</a>)}
+      </nav>
+      {page("picture", <PicturePanel />)}
+      {page("screen", <><SubtitlePanel /><TitleCardPanel /></>)}
+      {page("night", <NightPanel />)}
+      {page("station", <StationSettingsPanels />)}
+      {page("system", <>
+        <div className="settings-grid">
+          <Panel title="Station actions">
+            <div className="controls">
+              <button type="button" onClick={() => act("Library scan", api.scan, (r) => r.summary)}>Rescan library</button>
+              <button type="button" onClick={() => confirm("Rebuild every program after the one on air now? Manual overrides are kept.")
+                && act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)}>Rebuild schedule</button>
+              <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>Restart player</button>
+            </div>
+          </Panel>
+          <BackupPanel />
         </div>
-      </Panel>
-      <div id="settings-picture"><PicturePanel /></div>
-      <SubtitlePanel />
-      <TitleCardPanel />
-      <NightPanel />
-      {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
-      {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
-      <StationSettingsPanels />
-      <BackupPanel />
+        <SystemInfo />
+        {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
+        {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}
+      </>)}
     </div>
   );
 }

@@ -28,21 +28,23 @@ export function TitleCardPanel() {
   };
   return (
     <Panel title="On-screen cards">
-      <div className="field">
-        <span className="label">Show title cards on the TV</span>
-        <div><Segmented label="Show title cards on the TV" value={on ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
-                        onChange={(v) => change({ title_card: v === "on" })} /></div>
-        <span className="hint">What's on and what's next, over the bottom of the picture for a few seconds as each program starts.</span>
-      </div>
-      <div className="field">
-        <span className="label">Show what's coming up during breaks</span>
-        <div><Segmented label="Show what's coming up during breaks" value={String(board)}
-                        options={[{ value: "0", label: "Off" }, { value: "1", label: "Most breaks" }, { value: "2", label: "Every break" }]}
-                        onChange={(v) => change({ coming_up: Number(v) })} /></div>
-        <span className="hint">
-          A full screen of the next few programs, in the gap most breaks have just before the station ID. Off shows “Please stand by” there,
-          as before. Most breaks still gives “Please stand by” its turn, about one time in four.
-        </span>
+      <div className="field-grid">
+        <div className="field">
+          <span className="label">Show title cards on the TV</span>
+          <div><Segmented label="Show title cards on the TV" value={on ? "on" : "off"} options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+                          onChange={(v) => change({ title_card: v === "on" })} /></div>
+          <span className="hint">What's on and what's next, over the bottom of the picture for a few seconds as each program starts.</span>
+        </div>
+        <div className="field">
+          <span className="label">Show what's coming up during breaks</span>
+          <div><Segmented label="Show what's coming up during breaks" value={String(board)}
+                          options={[{ value: "0", label: "Off" }, { value: "1", label: "Most breaks" }, { value: "2", label: "Every break" }]}
+                          onChange={(v) => change({ coming_up: Number(v) })} /></div>
+          <span className="hint">
+            A full screen of the next few programs, in the gap most breaks have just before the station ID. Off shows “Please stand by” there,
+            as before. Most breaks still gives “Please stand by” its turn, about one time in four.
+          </span>
+        </div>
       </div>
       <div className="field">
         <span className="label" id="card-style">Style</span>
@@ -55,7 +57,7 @@ export function TitleCardPanel() {
             </button>
           ))}
         </div>
-        {style === "listing" && <span className="hint">This one has a large light area. If the TV's sound buzzes while it's up, lower White limit above.</span>}
+        {style === "listing" && <span className="hint">This one has a large light area. If the TV's sound buzzes while it's up, lower White limit under Picture.</span>}
       </div>
       <div className="controls">
         <button type="button" onClick={() => act("Title card", () => api.showTitleCard(false), () => "on the TV now")}>Show title card now</button>

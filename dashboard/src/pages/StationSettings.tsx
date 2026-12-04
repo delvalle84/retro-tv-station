@@ -278,7 +278,7 @@ function SettingsCard({ title, rows, onEdit, children }: {
 /** Read-only: what's set in config/station.toml, in words where the raw value is cryptic. */
 export function SystemInfo() {
   const [settings, setSettings] = useState<StationSettings | null>(null);
-  useEffect(() => { api.settings().then(setSettings, () => undefined); }, []);   // the cards below report a failure
+  useEffect(() => { api.settings().then(setSettings, () => undefined); }, []);   // the Station tab reports a failure
   if (!settings) return null;
   const { playout, web, storage, version } = settings;
   const access = web.host === "0.0.0.0" || web.host === "::" ? "Any device on your network"
@@ -295,16 +295,12 @@ export function SystemInfo() {
     ["Software version", version],
   ];
   return (
-    <details className="system-info panel">
-      <summary>System info</summary>
-      <div className="panel-body">
-        <dl className="system-grid">
-          {rows.map(([k, v]) => <div key={k}><dt className="setting-label">{k}</dt><dd className="setting-value">{v}</dd></div>)}
-        </dl>
-        <div className="controls system-update"><CheckForUpdates /></div>
-        <p className="dim small">To change these, edit <span className="mono">config/station.toml</span> and restart the station.</p>
-      </div>
-    </details>
+    <Panel title="System info" aside={<CheckForUpdates />} className="system-info">
+      <dl className="system-grid">
+        {rows.map(([k, v]) => <div key={k}><dt className="setting-label">{k}</dt><dd className="setting-value">{v}</dd></div>)}
+      </dl>
+      <p className="dim small">To change these, edit <span className="mono">config/station.toml</span> and restart the station.</p>
+    </Panel>
   );
 }
 

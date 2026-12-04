@@ -202,7 +202,7 @@ without changing anything. Review it, then run `apply rename-plan.csv`, which wr
 
 If your movies and shows are already in [Jellyfin](https://jellyfin.org), the station can play them from there over your
 network instead of from its own drive. In Jellyfin, open Dashboard, then API Keys, and add one. Then on the station's
-Settings page choose **Media library > Edit > Connect Jellyfin**, enter the server's address and the key, and tick the libraries to use.
+Settings page choose **Station > Media library > Edit > Connect Jellyfin**, enter the server's address and the key, and tick the libraries to use.
 
 - Titles, years, episode numbers, descriptions and genres come from Jellyfin. Changes there arrive within 6 hours, or at once
   with **Rescan library**. Anything you edit on the station stays as you left it.
@@ -220,14 +220,14 @@ library folder.
 ## Directors and casts
 
 The station looks these up on Wikipedia by itself, starting with what airs soonest. It asks slowly, so a library of 2,000 titles takes an
-hour or two the first time. Only titles are sent. To turn it off, use **Settings > Media library > Edit**.
+hour or two the first time. Only titles are sent. To turn it off, use **Settings > Station > Media library > Edit**.
 
 It leaves a title alone when it isn't sure of the match. A year in a film's name, or in a show's folder name like
 `The Outer Limits (1963-1965)`, helps it most. Jellyfin titles use the cast Jellyfin already has.
 
 ## Turning on the AI features (optional)
 
-On the dashboard, open **Director** (or **Settings > AI Director**), choose a service, paste your API key and pick a model.
+On the dashboard, open **Director** (or **Settings > Station > AI Director**), choose a service, paste your API key and pick a model.
 The station checks the key with the service before saving it, and nothing needs a restart. Program notes are then written
 automatically for new titles after each library scan.
 

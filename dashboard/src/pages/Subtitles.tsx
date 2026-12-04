@@ -57,17 +57,19 @@ export function SubtitlePanel() {
           ))}
         </div>
       </div>
-      <div className="field">
-        <label className="label" htmlFor="sub-size">Size<span className="mono slider-value">{draft.subtitle_size}%</span></label>
-        <input id="sub-size" type="range" min={70} max={160} step={5} value={draft.subtitle_size}
-               onChange={(e) => change({ subtitle_size: Number(e.target.value) }, 200)} />
-        <span className="hint">Larger is easier to read on a soft picture. Lines that get too long wrap onto another line.</span>
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="sub-height">Height<span className="mono slider-value">{draft.subtitle_height}%</span></label>
-        <input id="sub-height" type="range" min={0} max={40} step={1} value={draft.subtitle_height}
-               onChange={(e) => change({ subtitle_height: Number(e.target.value) }, 200)} />
-        <span className="hint">How far up from the bottom. Raise it if the edge of the screen cuts them off.</span>
+      <div className="field-grid">
+        <div className="field">
+          <label className="label" htmlFor="sub-size">Size<span className="mono slider-value">{draft.subtitle_size}%</span></label>
+          <input id="sub-size" type="range" min={70} max={160} step={5} value={draft.subtitle_size}
+                 onChange={(e) => change({ subtitle_size: Number(e.target.value) }, 200)} />
+          <span className="hint">Larger is easier to read on a soft picture. Lines that get too long wrap onto another line.</span>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="sub-height">Height<span className="mono slider-value">{draft.subtitle_height}%</span></label>
+          <input id="sub-height" type="range" min={0} max={40} step={1} value={draft.subtitle_height}
+                 onChange={(e) => change({ subtitle_height: Number(e.target.value) }, 200)} />
+          <span className="hint">How far up from the bottom. Raise it if the edge of the screen cuts them off.</span>
+        </div>
       </div>
       <div className="controls">
         <button type="button" onClick={() => act("Subtitles", () => api.showSubtitles(), () => "a sample is on the TV now")}>Show a sample now</button>

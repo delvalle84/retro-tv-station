@@ -1,5 +1,5 @@
 // Software updates: shown at the top of Settings only when there's something to do or say.
-// "Check for updates" lives in System info.
+// "Check for updates" is under System.
 import { useEffect, useState } from "react";
 import { api, type UpdateState } from "../api";
 import { useStation } from "../station";

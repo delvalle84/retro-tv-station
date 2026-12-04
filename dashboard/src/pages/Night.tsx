@@ -105,7 +105,7 @@ export function NightPanel() {
                   </button>
                 ))}
               </div>
-              <span className="hint">Drawn with your own station's name. The good night card uses the style chosen under On-screen cards.</span>
+              <span className="hint">Drawn with your own station's name. The good night card uses the style of the on-screen cards.</span>
             </div>
           )}
           {show !== "dark" && (

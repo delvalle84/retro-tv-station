@@ -223,7 +223,7 @@ function Inspector({ item, onClose, onChanged }: { item: Item; onClose: () => vo
     return (
       <Drawer title="Off the air" onClose={onClose}>
         <p className="mono dim">{dayHm(e.start, tz)} → {hm(e.end, tz)} · {dur(e.duration)}</p>
-        <p>The station signs off for the night. Change the hours, or stay on all night, in <a href="#/settings">Settings</a>.</p>
+        <p>The station signs off for the night. Change the hours, or stay on all night, in <a href="#/settings?tab=night">Settings</a>.</p>
       </Drawer>
     );
   }
