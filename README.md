@@ -18,14 +18,14 @@ director in plain English.
                        └── dashboard in any browser on the network (phone, laptop)
 ```
 
-![The dashboard's home page: a film on the air with its picture, description and time remaining, and what's coming up next](docs/images/on-air.webp)
+![The dashboard's home page: Night of the Living Dead on the air, with a still of the dead crossing a dark field, its director, cast and time remaining, and The Twilight Zone up next](docs/images/on-air.webp)
 
 <p align="center">
-  <img src="docs/images/guide.webp" width="74%" alt="The program guide in dark mode: three evenings side by side, each programming block in its own color">
-  <img src="docs/images/phone.webp" width="22.6%" alt="The home page on a phone">
+  <img src="docs/images/guide.webp" width="74%" alt="The program guide in dark mode: a weekend of Universal monsters, Alfred Hitchcock Presents, Godzilla and The Twilight Zone, each programming block in its own color">
+  <img src="docs/images/phone.webp" width="22.6%" alt="Night of the Living Dead on the home page, on a phone">
 </p>
 
-<p align="center"><sub>The shows in these pictures are invented.</sub></p>
+<p align="center"><sub>An example lineup. The station comes with no films or shows: you bring your own. The still is from <i>Night of the Living Dead</i> (1968), which is in the public domain in the US.</sub></p>
 
 ## What it does
 
