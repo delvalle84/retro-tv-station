@@ -175,7 +175,7 @@ class PlayoutEngine:
     def _auto_for(entry: TimelineEntry | None) -> dict | None:
         if entry is None:
             return None
-        return picture.auto_adjust(entry.luma_lo, entry.luma_hi, entry.luma_avg, entry.height)
+        return picture.auto_adjust(entry.luma_lo, entry.luma_hi, entry.luma_avg, entry.height, entry.width)
 
     def _apply_picture(self, settings: dict | None = None) -> None:
         with self._state_lock:

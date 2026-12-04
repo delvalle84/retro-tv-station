@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 FIELDS: dict[str, tuple[float, float, float]] = {
     "black_and_white": (0, 0, 1),   # no color signal: removes the color dot pattern on a black-and-white set
     "auto": (0, 0, 1),              # correct each program from its measured levels; the sliders adjust on top
-    "sharpen": (0.0, 0.0, 1.5),     # mpv's GPU unsharp mask, applied after scaling; 0.5 is noticeable
+    "sharpen": (0.0, 0.0, 1.5),     # mpv's GPU unsharp mask, at the file's own size; 0.5 is noticeable
     "contrast": (0, -30, 30),
     "brightness": (0, -30, 30),
     "gamma": (0, -30, 30),          # lifts or deepens the mid-grays without moving black and white
@@ -118,7 +118,8 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return min(hi, max(lo, v))
 
 
-def auto_adjust(lo: float | None, hi: float | None, avg: float | None, height: int | None) -> dict:
+def auto_adjust(lo: float | None, hi: float | None, avg: float | None, height: int | None,
+                width: int | None = None) -> dict:
     """The correction for one program, in the same units as the sliders.
 
     mpv computes out = c * x + b on the picture (0 = black, 1 = white), with contrast = (c - 1) * 100
@@ -126,7 +127,7 @@ def auto_adjust(lo: float | None, hi: float | None, avg: float | None, height: i
     measured darkest/brightest parts to black/white is a contrast and a brightness, and moving the
     average to TARGET_MID is a gamma.
     """
-    out = {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": sharpen_scale(height)}
+    out = {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": sharpen_scale(height, width)}
     if lo is None or hi is None or avg is None:
         return out
     lo_n, hi_n, avg_n = ((min(235.0, max(16.0, v)) - 16) / 219 for v in (lo, hi, avg))
@@ -148,20 +149,22 @@ def auto_adjust(lo: float | None, hi: float | None, avg: float | None, height: i
     return out
 
 
-def sharpen_scale(height: int | None) -> float:
-    """Sharp HD sources need less sharpening on the CRT than soft SD ones."""
-    if not height or height <= 576:
-        return 1.0
-    return 0.6 if height <= 720 else 0.35
+def sharpen_scale(height: int | None, width: int | None = None) -> float:
+    """Sharp HD sources need less sharpening on the CRT than soft SD ones. Full HD gets none, even without Auto: it's
+    lost when the frame is shrunk for the tube, and a Pi 4 needs 27 ms a frame for it, which made films stutter."""
+    if (height or 0) > 720 or (width or 0) > 1280:
+        return 0.0
+    return 1.0 if not height or height <= 576 else 0.6
 
 
 def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None = None, bars: str | None = None) -> dict:
     """mpv properties for the settings. With Auto on, `auto` (from auto_adjust) is added to the
     sliders, which then act as a fine-tune for the TV itself. `fill` is the program's own, if it has one."""
     a = auto if settings.get("auto") and auto else {"contrast": 0, "brightness": 0, "gamma": 0, "sharpen_scale": 1.0}
+    sharpen_by = 0.0 if auto and auto["sharpen_scale"] == 0 else a["sharpen_scale"]
     return {
         "saturation": -100 if settings["black_and_white"] else 0,
-        "sharpen": round(settings["sharpen"] * a["sharpen_scale"], 2),
+        "sharpen": round(settings["sharpen"] * sharpen_by, 2),
         "contrast": round(_clamp(settings["contrast"] + a["contrast"], -100, 100)),
         "brightness": round(_clamp(settings["brightness"] + a["brightness"], -100, 100)),
         "gamma": round(_clamp(settings["gamma"] + a["gamma"], -100, 100)),

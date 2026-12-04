@@ -101,6 +101,7 @@ class MpvPlayer(Player):
             "--hr-seek=yes",                               # frame-accurate joins mid-program
             "--keep-open=no", "--cursor-autohide=always",
             "--hwdec=auto-safe",
+            "--cscale=bilinear",                           # mpv's finer way of enlarging color takes a Pi 4 half of each HD frame's time
             "--image-display-duration=inf",
             f"--title={self.title}",
             "--osd-font-size=42", "--osd-color=#FFB238", "--osd-border-size=2",

@@ -46,7 +46,7 @@ class PictureTest(unittest.TestCase):
     def test_auto_corrects_each_program_and_not_the_test_card(self):
         self.engine._player_ready = True
         self.engine.set_picture({"auto": True, "contrast": 5})
-        dim = SimpleNamespace(title="Dim Film", luma_lo=40.0, luma_hi=170.0, luma_avg=70.0, height=480)
+        dim = SimpleNamespace(title="Dim Film", luma_lo=40.0, luma_hi=170.0, luma_avg=70.0, height=480, width=640)
         self.engine._set_picture_entry(dim)
         got = self.engine.player.picture
         auto = picture.auto_adjust(40.0, 170.0, 70.0, 480)
@@ -185,11 +185,12 @@ class AutoAdjustTest(unittest.TestCase):
         lo, hi = picture.LIMITS["contrast"]
         self.assertTrue(lo <= a["contrast"] <= hi)
 
-    def test_hd_gets_less_sharpening_only_with_auto_on(self):
+    def test_hd_gets_less_sharpening_with_auto_and_full_hd_never_any(self):
         settings = picture.DEFAULTS | {"sharpen": 1.0}
-        auto = picture.auto_adjust(None, None, None, 1080)
-        self.assertEqual(picture.mpv_properties(settings, auto)["sharpen"], 1.0)
-        self.assertEqual(picture.mpv_properties(settings | {"auto": True}, auto)["sharpen"], 0.35)
+        sharpen = lambda on, *size: picture.mpv_properties(settings | {"auto": on}, picture.auto_adjust(None, None, None, *size))["sharpen"]  # noqa: E731
+        self.assertEqual((sharpen(True, 480, 640), sharpen(True, 688, 1280), sharpen(False, 688, 1280)), (1.0, 0.6, 1.0))
+        for size in ((1080, 1920), (816, 1920), (696, 1920)):      # a wide film has fewer lines but is as much work
+            self.assertEqual((sharpen(True, *size), sharpen(False, *size)), (0.0, 0.0))
 
 
 if __name__ == "__main__":
