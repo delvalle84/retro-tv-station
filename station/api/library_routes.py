@@ -92,7 +92,7 @@ def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRout
     @r.get("/media")
     def list_media(
         q: str | None = None,
-        kind: Kind | None = None,
+        kind: Kind | Literal["film", "episode"] | None = None,
         series_id: int | None = None,
         collection_id: int | None = None,
         status: Literal["all", "available", "offline", "disabled", "held"] = "all",
@@ -107,7 +107,11 @@ def build_router(cfg: Config, jellyfin: JellyfinSource | None = None) -> APIRout
         if q:
             where.append(f"(m.title LIKE :q OR s.title LIKE :q OR m.tags LIKE :q OR m.path LIKE :q OR {BY_NAME})")
             params["q"] = f"%{q}%"
-        if kind:
+        if kind == "film":          # a program that isn't part of a series
+            where.append("m.kind = 'program' AND m.series_id IS NULL")
+        elif kind == "episode":
+            where.append("m.series_id IS NOT NULL")
+        elif kind:
             where.append("m.kind = :kind"); params["kind"] = kind
         if series_id:
             where.append("m.series_id = :sid"); params["sid"] = series_id

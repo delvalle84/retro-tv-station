@@ -69,5 +69,33 @@ class MediaListFilterTests(unittest.TestCase):
         self.assertEqual(r["hidden_disabled"], 0)
 
 
+class FilmOrEpisodeTests(unittest.TestCase):
+    """The kind filter can split programs into films and show episodes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.db_path = base / "t.db"
+        db.init_db(self.db_path)
+        for n in ["programs/Them! (1954).mp4", "programs/The Outer Limits - S01E01.mp4", "programs/The Outer Limits - S01E02.mp4"]:
+            (base / n).parent.mkdir(parents=True, exist_ok=True)
+            (base / n).write_bytes(b"x")
+        with db.session(self.db_path) as conn, mock.patch.object(scanner, "probe", fake_probe):
+            scanner.scan_library(conn, [base / "programs"])
+        route = next(rt for rt in build_router(SimpleNamespace(db_path=self.db_path)).routes
+                     if rt.path == "/api/media" and "GET" in rt.methods)
+        self.list_media = route.endpoint
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def count(self, kind):
+        return self.list_media(q=None, kind=kind, series_id=None, collection_id=None, status="all", include_offline=True,
+                               include_disabled=True, sort="title", limit=100, offset=0)["total"]
+
+    def test_films_and_episodes(self):
+        self.assertEqual((self.count("film"), self.count("episode"), self.count("program"), self.count(None)), (1, 2, 3, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

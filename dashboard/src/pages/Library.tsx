@@ -80,7 +80,7 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
 }) {
   const { serverNow } = useStation();
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState<"" | Kind>("");
+  const [kind, setKind] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("title");
   const [showOffline, setShowOffline] = useState(false);
@@ -115,9 +115,11 @@ function MediaTab({ view, collections, series, onMetaChanged, collectionFilter, 
       <div className="filters">
         <input type="search" placeholder="Search titles, series, tags, filenames…" value={q}
                onChange={(e) => setQ(e.target.value)} aria-label="Search library" />
-        <select value={kind} onChange={(e) => setKind(e.target.value as Kind | "")} aria-label="Kind">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">
           <option value="">All kinds</option>
-          {(["program", "short", "commercial", "bumper"] as Kind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          <option value="film">Films</option>
+          <option value="episode">Show episodes</option>
+          {(["short", "commercial", "bumper"] as Kind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           {STATUSES.map(([v, label]) => <option key={v} value={v} title={STATUS_HELP[v]}>{label}</option>)}
