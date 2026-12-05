@@ -198,6 +198,26 @@ To tidy messy file names, `python tools\library_cleanup.py plan <library-path>` 
 without changing anything. Review it, then run `apply rename-plan.csv`, which writes an undo file for
 `undo <file>`. The rules in that script were written for one particular library, so adjust them for yours.
 
+### Cleaning up low-quality video (PC with an NVIDIA GPU)
+
+`tools/upscale.py` uses Real-ESRGAN on the GPU to remove compression blocks, noise and smear, sharpens
+the result and re-encodes it small (HEVC on NVENC). The set only shows about 480 lines, so files are
+restored at 4x and scaled back to clean square-pixel 480p, not blown up to HD. An RTX 3090 handles a
+320x240 file at roughly 4-5x real time.
+
+```powershell
+pip install spandrel numpy
+pip install --force-reinstall --no-deps torch torchvision --index-url https://download.pytorch.org/whl/cu130
+python tools\upscale.py plan                    # upscale-plan.csv: files under 480 lines, worst first
+python tools\upscale.py preview "E:\Show\ep.avi" # before/after clip and still to judge the settings
+python tools\upscale.py run upscale-plan.csv --hours 8
+python tools\upscale.py apply                   # swaps files in, keeps originals, relinks the database
+```
+
+Set `[upscale] work_dir` in `config/station.toml` to a big drive outside the library. `apply` writes an
+undo file for `undo <file>`; `.avi` files become `.mkv` and keep their notes, tags and schedule.
+`--denoise`, `--sharpen` and `--cq` tune cleanup strength, sharpness and file size.
+
 ## Using Jellyfin (optional)
 
 If your movies and shows are already in [Jellyfin](https://jellyfin.org), the station can play them from there over your

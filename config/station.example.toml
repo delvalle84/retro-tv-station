@@ -50,3 +50,9 @@ port = 8080
 
 [updates]
 check = true                      # ask GitHub once a day for a new version; nothing installs until you press Update
+
+[upscale]
+# tools/upscale.py (AI cleanup on a PC with an NVIDIA GPU) keeps restored files, the originals it
+# replaces, previews and logs here. Use a big drive outside the library paths.
+work_dir = "data/upscale"
+
