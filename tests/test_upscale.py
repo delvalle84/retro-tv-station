@@ -13,7 +13,7 @@ import upscale  # noqa: E402
 
 
 def source(w=320, h=240, sar=Fraction(1), audio=("aac",), subs=()):
-    return upscale.Source(width=w, height=h, sar=sar, fps="30000/1001", interlaced=False, duration=60.0,
+    return upscale.Source(width=w, height=h, sar=sar, fps="30000/1001", field="", duration=60.0,
                           audio=list(audio), subs=list(subs))
 
 

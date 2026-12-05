@@ -6,6 +6,7 @@ clean, square-pixel 480p. The AI works as a restorer rather than a resolution bo
 small: clean video compresses far better than noisy video, and it is encoded as HEVC on the GPU (NVENC).
 
     python tools/upscale.py plan                         # writes upscale-plan.csv, worst first; changes nothing
+    python tools/upscale.py plan --match MonsterVision   # pick files by name/folder, at any resolution
     python tools/upscale.py preview "E:/Show/ep.avi"     # 20 s before/after clip + still, to judge settings
     python tools/upscale.py run upscale-plan.csv         # restores into the work folder; Ctrl-C and re-run resumes
     python tools/upscale.py run upscale-plan.csv --hours 8   # start no new file after 8 hours (overnight)
@@ -40,6 +41,7 @@ import csv
 import json
 import os
 import queue
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -112,10 +114,14 @@ class Source:
     height: int
     sar: Fraction
     fps: str          # as ffmpeg wants it, e.g. "30000/1001"
-    interlaced: bool
+    field: str        # "" progressive, "tff" / "bff" interlaced (top / bottom field first)
     duration: float
     audio: list[str]  # codec names, in stream order
     subs: list[str]
+
+    @property
+    def deinterlace(self) -> list[str]:
+        return [f"bwdif=mode=send_frame:parity={self.field}"] if self.field else []
 
 
 def parse_rate(*candidates: str | None) -> str:
@@ -130,10 +136,36 @@ def parse_rate(*candidates: str | None) -> str:
     return "30000/1001"
 
 
+def detect_fields(path: Path, duration: float) -> str:
+    """Interlaced or not, by looking at the picture. TV and VHS captures are often interlaced without
+    saying so in the file; fed to the AI as-is, their comb lines get "restored" into the picture."""
+    tff = bff = prog = 0
+    for at in (0.25, 0.6):
+        proc = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", f"{duration * at:.1f}", "-t", "8",
+                               "-i", str(path), "-map", "0:v:0", "-vf", "idet", "-an", "-f", "null", "-"],
+                              capture_output=True)
+        # ffmpeg reports once per filter graph and the first one can be empty: use the last.
+        found = re.findall(rb"Multi frame detection: TFF:\s*(\d+) BFF:\s*(\d+) Progressive:\s*(\d+)", proc.stderr)
+        if found:
+            t, b, pr = map(int, found[-1])
+            tff, bff, prog = tff + t, bff + b, prog + pr
+    if tff + bff > 2 * prog and tff + bff >= 50:
+        return "tff" if tff >= bff else "bff"
+    return ""
+
+
 def probe(path: Path) -> Source:
-    out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
-                          str(path)], capture_output=True, check=True).stdout
-    data = json.loads(out)
+    path = Path(path)
+    if not path.exists():
+        raise RuntimeError(f"file not found: {path}"
+                           + ("  (is the drive connected?)" if path.anchor and not Path(path.anchor).exists()
+                              or not path.parent.exists() else ""))
+    proc = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                           str(path)], capture_output=True)
+    if proc.returncode:
+        msg = proc.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise RuntimeError(f"ffprobe can't read {path}: {msg[-1] if msg else 'unknown error'}")
+    data = json.loads(proc.stdout)
     streams = data.get("streams", [])
     v = next(s for s in streams if s.get("codec_type") == "video"
              and not s.get("disposition", {}).get("attached_pic"))
@@ -143,10 +175,13 @@ def probe(path: Path) -> Source:
     except ValueError:
         sar = Fraction(1)
     duration = float(data.get("format", {}).get("duration") or v.get("duration") or 0)
+    order = v.get("field_order")
+    field = ({"tt": "tff", "tb": "tff", "bb": "bff", "bt": "bff"}.get(order)
+             or ("" if order == "progressive" else detect_fields(path, duration)))
     return Source(
         width=v["width"], height=v["height"], sar=sar,
         fps=parse_rate(v.get("avg_frame_rate"), v.get("r_frame_rate")),
-        interlaced=v.get("field_order") in {"tt", "bb", "tb", "bt"},
+        field=field,
         duration=duration,
         audio=[s.get("codec_name", "") for s in streams if s.get("codec_type") == "audio"],
         subs=[s.get("codec_name", "") for s in streams if s.get("codec_type") == "subtitle"],
@@ -181,7 +216,7 @@ def backup_path(work: Path, src: Path) -> Path:
 # ---------------------------------------------------------------------------------------------- ffmpeg
 
 def decode_cmd(src: Path, info: Source, start: float | None, seconds: float | None) -> list[str]:
-    vf = (["bwdif=mode=send_frame"] if info.interlaced else []) + ["format=rgb24"]
+    vf = info.deinterlace + ["format=rgb24"]
     cmd = ["ffmpeg", "-v", "error", "-nostdin"]
     if start:
         cmd += ["-ss", f"{start:.3f}"]
@@ -453,10 +488,16 @@ def fmt_hours(h: float) -> str:
 def cmd_plan(a) -> None:
     conn = sqlite3.connect(db_path(a.db))
     kinds = [k.strip() for k in a.kinds.split(",") if k.strip()]
+    # --match picks files by name or folder at any resolution (e.g. VHS recordings that are 640x480 but
+    # rough); without it, everything at or under --max-height lines.
+    matches = [m.lower() for m in a.match or []]
     rows = conn.execute(
         f"SELECT path, kind, width, height, video_codec, duration_s, size_bytes FROM media "
-        f"WHERE available = 1 AND enabled = 1 AND height IS NOT NULL AND height <= ? "
-        f"AND kind IN ({','.join('?' * len(kinds))}) AND duration_s > 0", (a.max_height, *kinds)).fetchall()
+        f"WHERE available = 1 AND enabled = 1 AND height IS NOT NULL AND (? OR height <= ?) "
+        f"AND kind IN ({','.join('?' * len(kinds))}) AND duration_s > 0",
+        (bool(matches), a.max_height, *kinds)).fetchall()
+    if matches:
+        rows = [r for r in rows if any(m in r[0].lower() for m in matches)]
     done = {k for k, e in read_manifest(work_dir(a.work)).items() if e["status"] in {"done", "applied"}}
     plan = []
     for path, kind, w, h, codec, dur, size in rows:
@@ -504,8 +545,9 @@ def cmd_preview(a) -> None:
     # Left: the original scaled the ordinary way (what the station plays now). Right: restored.
     side = out_dir / f"{tag}-compare.mp4"
     still = out_dir / f"{tag}-compare.png"
-    base = (f"[0:v]{'bwdif,' if info.interlaced else ''}scale={w}:{h}:flags=bicubic,setsar=1[a];"
-            f"[1:v]setsar=1[b];[a][b]hstack")
+    # setpts lines both sides up from their first frame (seeking in an AVI doesn't land at exactly 0).
+    base = (f"[0:v]{''.join(f + ',' for f in info.deinterlace)}scale={w}:{h}:flags=bicubic,setsar=1,"
+            f"setpts=PTS-STARTPTS[a];[1:v]setsar=1,setpts=PTS-STARTPTS[b];[a][b]hstack")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{a.seconds:.3f}", "-i", str(src),
                     "-i", str(restored), "-filter_complex", base + "[v]", "-map", "[v]", "-map", "1:a?",
                     "-c:v", "h264_nvenc", "-cq", "18", "-c:a", "aac", str(side)], check=True)
@@ -692,6 +734,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("plan", help="list low-quality files, worst first, into a CSV")
     p.add_argument("--max-height", type=int, default=479, help="include files this many lines or fewer")
+    p.add_argument("--match", action="append", metavar="TEXT",
+                   help="only files whose path contains TEXT, at any resolution (repeatable), "
+                        "e.g. --match MonsterVision")
     p.add_argument("--kinds", default="program,short,commercial,bumper")
     p.add_argument("--out", default="upscale-plan.csv")
     p = sub.add_parser("preview", help="restore a short clip and make a before/after comparison")
@@ -710,8 +755,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("undo")
 
     a = ap.parse_args(argv)
-    {"plan": cmd_plan, "preview": cmd_preview, "run": cmd_run, "status": cmd_status,
-     "apply": cmd_apply, "undo": cmd_undo}[a.cmd](a)
+    try:
+        {"plan": cmd_plan, "preview": cmd_preview, "run": cmd_run, "status": cmd_status,
+         "apply": cmd_apply, "undo": cmd_undo}[a.cmd](a)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
