@@ -761,6 +761,7 @@ button.setting-row:hover { background: var(--panel-head); color: var(--cream); }
 .cast p { margin: 0 0 var(--s8); font-size: 15px; line-height: 1.5; color: var(--text); }
 .cast .cast-links { margin: 0; font-size: 14px; color: var(--dim); }
 .cast-links a { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; }
+.manual-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s16); margin: var(--s16) 0 0; color: var(--dim); }
 .backup-lead { margin: 0 0 var(--s16); }
 .backup-facts { display: flex; flex-direction: column; gap: var(--s16); margin: 0 0 var(--s24); }
 .backup-facts dd { margin: var(--s4) 0 0; }

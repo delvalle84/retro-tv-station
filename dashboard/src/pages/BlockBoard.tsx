@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Block, type Entry } from "../api";
 import { dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, minToTime, pad, stationDate, stationMidnight } from "../format";
 import { Cast, directedBy, story } from "./Credits";
+import { BackToSchedule } from "./Manual";
 import { StationStatus, subline, TransmitterLog } from "./OnAir";
 import { getBoardMode, setBoardMode, type BoardMode } from "../boardMode";
 import { useStation, useTick } from "../station";
@@ -231,6 +232,7 @@ export function BlockBoard() {
                 </dl>
               </div>
             )}
+            {air === "live" && on && !inBreak && <BackToSchedule entry={on} className="bb-manual" />}
             {featured && <Cast entry={featured} />}
             {!on && status && <p className="bb-hero__info">Nothing is scheduled right now. Check the Guide or rebuild the schedule in Settings.</p>}
           </div>

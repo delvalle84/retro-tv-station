@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Cast, directedBy, story } from "./Credits";
+import { BackToSchedule } from "./Manual";
 import type { Entry } from "../api";
 import { api } from "../api";
 import { dayHm, dayName, dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, stationDate } from "../format";
@@ -70,6 +71,7 @@ function NowPlaying() {
             <div className="readout"><span className="label">Remaining</span><span className="value mono">{hms(on.duration - elapsed)}</span></div>
             <div className="readout"><span className="label">Slot length</span><span className="value mono">{hms(on.duration)}</span></div>
           </div>
+          <BackToSchedule entry={on} className="manual-row" />
           {on.reason && <p className="reason"><span className="label">Why this is on</span>{on.reason}</p>}
         </div>
       </div>

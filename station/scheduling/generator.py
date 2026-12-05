@@ -186,11 +186,26 @@ class ScheduleGenerator:
                 raise ScheduleConflict("That media item has no known duration")
             start = max(start, now)
             end = start + row["duration_s"]
+            displaced = None
+            # Something put in by hand that's on air right now gives way to this one, which also takes over the
+            # programming it had pushed out: removing the new one goes back to the normal schedule.
+            on_now = self.conn.execute("SELECT id, start_ts, displaced FROM schedule_entry WHERE locked = 1 AND start_ts <= ? AND end_ts > ?",
+                                       (start, start)).fetchone() if start - now < 1 else None
+            if on_now:
+                displaced = json.loads(on_now["displaced"]) if on_now["displaced"] else None
+                if start - on_now["start_ts"] < 1:
+                    self.conn.execute("DELETE FROM schedule_entry WHERE id = ?", (on_now["id"],))
+                else:
+                    self.conn.execute("UPDATE schedule_entry SET end_ts = ?, displaced = NULL WHERE id = ?", (start, on_now["id"]))
             clash = self.conn.execute(
-                "SELECT id FROM schedule_entry WHERE locked = 1 AND start_ts < ? AND end_ts > ?", (end, start)
+                "SELECT e.start_ts, COALESCE(m.title, 'a program') AS title FROM schedule_entry e LEFT JOIN media m ON m.id = e.media_id "
+                "WHERE e.locked = 1 AND e.start_ts < ? AND e.end_ts > ? ORDER BY e.start_ts LIMIT 1", (end, start)
             ).fetchone()
             if clash:
-                raise ScheduleConflict("That time overlaps another manual override")
+                self.conn.rollback()
+                at = time.strftime("%H:%M", time.localtime(clash["start_ts"]))
+                raise ScheduleConflict(f"That would run into {clash['title']} at {at}, which was also put in by hand. "
+                                       "Remove that one from the Guide first")
 
             containing = self.conn.execute(
                 "SELECT id, start_ts FROM schedule_entry WHERE locked = 0 AND start_ts <= ? AND end_ts > ?",
@@ -199,17 +214,21 @@ class ScheduleGenerator:
             cut = start
             if containing and containing["start_ts"] > now:
                 cut = containing["start_ts"]  # future: re-plan that slot so the lead-in fits
-            elif containing:
+            if displaced is None:
+                displaced = [dict(r) for r in self.conn.execute(
+                    "SELECT id, start_ts, end_ts, media_id, kind, in_point_s, block, batch_id, reason FROM schedule_entry "
+                    "WHERE locked = 0 AND (start_ts >= ? OR id = ?) ORDER BY start_ts", (cut, containing["id"] if containing else -1))]
+            if containing and containing["start_ts"] <= now:
                 # On air now: cut it short at the override's start.
                 self.conn.execute("UPDATE schedule_entry SET end_ts = ? WHERE id = ?", (start, containing["id"]))
                 self.conn.execute("DELETE FROM schedule_entry WHERE id = ? AND end_ts - start_ts < 0.25",
                                   (containing["id"],))
             self.conn.execute("DELETE FROM schedule_entry WHERE locked = 0 AND start_ts >= ?", (cut,))
             entry_id = self.conn.execute(
-                "INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, block, batch_id, locked, source, reason) "
-                "SELECT ?, ?, id, kind, ?, ?, 1, ?, ? FROM media WHERE id = ?",
+                "INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, block, batch_id, locked, source, reason, displaced) "
+                "SELECT ?, ?, id, kind, ?, ?, 1, ?, ?, ? FROM media WHERE id = ?",
                 (start, end, "Director's Pick" if source == "director" else "Manual Override", source, source,
-                 reason, media_id),
+                 reason, json.dumps(displaced), media_id),
             ).lastrowid
             self.conn.commit()
             self.extend(self.clock() + self.cfg.horizon_hours * 3600)
@@ -259,14 +278,33 @@ class ScheduleGenerator:
             return len(out)
 
     def remove_entry(self, entry_id: int) -> int:
-        """Delete an entry (typically an override) and re-plan from where it started."""
+        """Delete an entry and re-plan from where it started. An override puts back what it pushed out, at the times it had,
+        so the station returns to its normal programming (joining whatever would be on by now)."""
         with _write_lock:
-            row = self.conn.execute("SELECT start_ts FROM schedule_entry WHERE id = ?", (entry_id,)).fetchone()
+            row = self.conn.execute("SELECT start_ts, displaced FROM schedule_entry WHERE id = ?", (entry_id,)).fetchone()
             if not row:
                 raise ScheduleConflict("No such schedule entry")
             self.conn.execute("DELETE FROM schedule_entry WHERE id = ?", (entry_id,))
+            if not row["displaced"]:
+                self.conn.commit()
+                return self.regenerate_from(row["start_ts"])
+            now, old = self.clock(), json.loads(row["displaced"])
+            ids = [e["id"] for e in old]
+            self.conn.execute(f"DELETE FROM schedule_entry WHERE locked = 0 AND (start_ts >= ? OR id IN ({','.join('?' * len(ids)) or 'NULL'}))",
+                              (row["start_ts"], *ids))
+            fixed = [(r[0], r[1]) for r in self.conn.execute("SELECT start_ts, end_ts FROM schedule_entry WHERE locked = 1 AND end_ts > ?", (now,))]
+            back = []
+            for e in old:                       # up to the first one that something else put in by hand has taken the place of
+                if e["end_ts"] <= now:
+                    continue
+                if any(s < e["end_ts"] - EPSILON and f > e["start_ts"] + EPSILON for s, f in fixed):
+                    break
+                back.append(e)
+            self.conn.executemany(
+                "INSERT INTO schedule_entry (start_ts, end_ts, media_id, kind, in_point_s, block, batch_id, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(e["start_ts"], e["end_ts"], e["media_id"], e["kind"], e["in_point_s"], e["block"], e["batch_id"], e["reason"]) for e in back])
             self.conn.commit()
-            return self.regenerate_from(row["start_ts"])
+            return len(back) + self.extend(now + self.cfg.horizon_hours * 3600)
 
     def set_locked(self, entry_id: int, locked: bool) -> None:
         with _write_lock:

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (
@@ -174,6 +174,11 @@ MIGRATIONS: dict[int, str] = {
     -- Director and cast as JSON (library/credits.py), from Wikipedia or Jellyfin. credits_at is set once it's been looked up.
     ALTER TABLE media ADD COLUMN credits TEXT;
     ALTER TABLE media ADD COLUMN credits_at REAL;
+    """,
+    9: """
+    -- What an override pushed out of the schedule, as JSON rows with their original times, so removing it puts the
+    -- normal programming back as if it had never been interrupted.
+    ALTER TABLE schedule_entry ADD COLUMN displaced TEXT;
     """,
 }
 

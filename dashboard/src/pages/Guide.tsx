@@ -265,10 +265,10 @@ function Inspector({ item, onClose, onChanged }: { item: Item; onClose: () => vo
             )}
             {(isFuture || e.source !== "generator") && (
               <button type="button" onClick={async () => {
-                if (!confirm(e.source !== "generator" ? "Remove this override and re-plan the time?" : "Drop this program and re-plan from here?")) return;
-                await act("Re-planned", () => api.removeEntry(e.id), (r) => `${r.scheduled} entries`);
+                if (!confirm(e.source !== "generator" ? "Remove this and go back to what was scheduled?" : "Drop this program and re-plan from here?")) return;
+                await act(e.source !== "generator" ? "Back to the schedule" : "Re-planned", () => api.removeEntry(e.id), (r) => `${r.scheduled} entries`);
                 onChanged();
-              }}>{e.source !== "generator" ? "Remove override" : "Drop & re-plan"}</button>
+              }}>{e.source !== "generator" ? "Back to the schedule" : "Drop & re-plan"}</button>
             )}
             {e.media_id != null && (
               <button type="button" onClick={async () => {

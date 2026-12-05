@@ -156,6 +156,58 @@ class ProgrammingTests(unittest.TestCase):
         self.assertIsNone(timeline.entry_by_id(self.conn, eid))
         self.assertIsNotNone(timeline.entry_at(self.conn, self.clock.ts + 3 * HOUR + 60))
 
+    def schedule_now(self):
+        return [(r["start_ts"], r["end_ts"], r["media_id"]) for r in self.conn.execute(
+            "SELECT * FROM schedule_entry WHERE end_ts > ? ORDER BY start_ts", (self.clock.ts,))]
+
+    def test_removing_an_override_brings_the_schedule_back(self):
+        stock_library(self.conn)
+        movie = add_media(self.conn, "Breaking News", "program", 50 * 60)
+        self.gen.ensure_horizon()
+        before = self.schedule_now()
+        eid = self.gen.place_override(movie, self.clock.ts)
+        self.clock.ts += 20 * 60                                   # it's been on a while
+        self.gen.remove_entry(eid)
+        after = self.schedule_now()
+        self.assertEqual(after[:10], [e for e in before if e[1] > self.clock.ts][:10])   # joined where it would be by now
+        rows = self.conn.execute("SELECT * FROM schedule_entry ORDER BY start_ts").fetchall()
+        for a, b in zip(rows, rows[1:]):
+            self.assertLessEqual(a["end_ts"], b["start_ts"] + 1e-6)
+
+    def test_removing_a_future_override_brings_the_schedule_back(self):
+        stock_library(self.conn)
+        movie = add_media(self.conn, "Late Movie", "program", 95 * 60)
+        self.gen.ensure_horizon()
+        before = self.schedule_now()
+        eid = self.gen.place_override(movie, self.clock.ts + 4 * HOUR)
+        self.gen.remove_entry(eid)
+        self.assertEqual(self.schedule_now()[:20], before[:20])
+
+    def test_on_air_now_replaces_a_manual_pick_on_air(self):
+        stock_library(self.conn)
+        first = add_media(self.conn, "First Pick", "program", 90 * 60)
+        second = add_media(self.conn, "Second Pick", "program", 80 * 60)
+        self.gen.ensure_horizon()
+        before = self.schedule_now()
+        a = self.gen.place_override(first, self.clock.ts)
+        self.clock.ts += 5 * 60
+        b = self.gen.place_override(second, self.clock.ts)
+        self.assertEqual(timeline.entry_at(self.conn, self.clock.ts + 1).id, b)
+        self.assertEqual(timeline.entry_by_id(self.conn, a).end, self.clock.ts)   # stays in the log as cut short
+        self.gen.remove_entry(b)                                    # back to the normal programming, not the first pick
+        self.assertEqual(self.schedule_now()[:10], [e for e in before if e[1] > self.clock.ts][:10])
+
+    def test_on_air_now_still_refuses_to_run_into_a_later_pick(self):
+        stock_library(self.conn)
+        later = add_media(self.conn, "Later Pick", "program", 30 * 60)
+        long_ = add_media(self.conn, "Long One", "program", 120 * 60)
+        self.gen.ensure_horizon()
+        self.gen.place_override(later, self.clock.ts + HOUR)
+        before = self.schedule_now()
+        with self.assertRaisesRegex(ScheduleConflict, "Later Pick"):
+            self.gen.place_override(long_, self.clock.ts)
+        self.assertEqual(self.schedule_now(), before)
+
     def test_held_media_not_scheduled(self):
         stock_library(self.conn)
         held = add_media(self.conn, "Seen It", "program", 30 * 60)
