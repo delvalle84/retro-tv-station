@@ -57,6 +57,21 @@ class FfmpegArgs(unittest.TestCase):
         self.assertNotIn("hqdn3d", vf)
 
 
+class Config(unittest.TestCase):
+    def test_reads_config_with_bom(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "config").mkdir()
+            (Path(tmp) / "config" / "station.toml").write_text(
+                '\ufeffdata_dir = "data"\n[upscale]\nwork_dir = "D:/w"\n', encoding="utf-8")
+            old, upscale.ROOT = upscale.ROOT, Path(tmp)
+            try:
+                self.assertEqual(upscale.work_dir(None), Path("D:/w"))
+                self.assertEqual(upscale.db_path(None), Path(tmp) / "data" / "station.db")
+            finally:
+                upscale.ROOT = old
+
+
 class Relink(unittest.TestCase):
     def test_relink_keeps_row(self):
         conn = sqlite3.connect(":memory:")

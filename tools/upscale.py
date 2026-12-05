@@ -81,28 +81,26 @@ class Settings:
     batch: int = 4
 
 
+def station_config() -> dict:
+    """config/station.toml, read like the station reads it (utf-8-sig: Notepad may add a BOM)."""
+    cfg = ROOT / "config" / "station.toml"
+    return tomllib.loads(cfg.read_text(encoding="utf-8-sig")) if cfg.exists() else {}
+
+
 def work_dir(arg: str | None) -> Path:
     if arg:
         return Path(arg)
-    cfg = ROOT / "config" / "station.toml"
-    if cfg.exists():
-        with open(cfg, "rb") as f:
-            w = tomllib.load(f).get("upscale", {}).get("work_dir")
-        if w:
-            p = Path(w)
-            return p if p.is_absolute() else ROOT / p
+    w = station_config().get("upscale", {}).get("work_dir")
+    if w:
+        p = Path(w)
+        return p if p.is_absolute() else ROOT / p
     return ROOT / "data" / "upscale"
 
 
 def db_path(arg: str | None) -> Path:
     if arg:
         return Path(arg)
-    data = "data"
-    cfg = ROOT / "config" / "station.toml"
-    if cfg.exists():
-        with open(cfg, "rb") as f:
-            data = tomllib.load(f).get("data_dir", data)
-    p = Path(data)
+    p = Path(station_config().get("data_dir", "data"))
     return (p if p.is_absolute() else ROOT / p) / "station.db"
 
 
