@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UHF 13 · Restore</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1a1c1f; --line: #2c2f34; --text: #e8e6e1; --dim: #9a978f;
+    --accent: #e8b44c; --good: #6fbf73; --bad: #e06c5a; --blue: #6aa6e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  header .lib { color: var(--dim); font-size: 13px; margin-left: auto; }
+  main { display: grid; grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.1fr); gap: 16px; padding: 16px 20px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-width: 0; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2 .grow { flex: 1; }
+  button { background: #2a2d32; color: var(--text); border: 1px solid #3a3e45; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1405; border-color: var(--accent); font-weight: 600; }
+  button.danger { border-color: #6b3a33; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  input[type=text] { background: #0e0f11; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 13px; }
+  .crumbs a { color: var(--blue); cursor: pointer; text-decoration: none; }
+  .folders { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .folders button { font-size: 13px; padding: 4px 10px; }
+  .tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .tools label { color: var(--dim); font-size: 13px; display: flex; gap: 4px; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; border-bottom: 1px solid var(--line); padding: 4px 6px; }
+  td { padding: 5px 6px; border-bottom: 1px solid #22252a; vertical-align: middle; }
+  tr.sel td { background: #26231b; }
+  tr:hover td { background: #1f2125; cursor: pointer; }
+  td.name { word-break: break-word; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; white-space: nowrap; }
+  .rough { background: #3d2a1c; color: #f0a868; }
+  .ok { background: #1f2d22; color: #8fcf93; }
+  .st-done { background: #1d2a3a; color: #8ab8ef; } .st-applied { background: #1f2d22; color: #8fcf93; }
+  .st-queued, .st-working { background: #3a3220; color: var(--accent); } .st-failed { background: #3a201d; color: var(--bad); }
+  .dim { color: var(--dim); }
+  .listwrap { max-height: calc(100vh - 260px); overflow: auto; }
+  .settings { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  .settings input[type=range] { width: 100%; accent-color: var(--accent); }
+  .settings .val { color: var(--accent); min-width: 70px; text-align: right; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  .presets button.on { border-color: var(--accent); color: var(--accent); }
+  .compare { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 6px; overflow: hidden; user-select: none; }
+  .compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .compare .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+  .compare .bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; background: var(--accent); pointer-events: none; }
+  .compare .tag { position: absolute; top: 8px; padding: 2px 8px; background: #000a; border-radius: 4px; font-size: 12px; }
+  .compare .tag.l { left: 8px; } .compare .tag.r { right: 8px; }
+  .compare input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+  .videos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .videos video { width: 100%; background: #000; border-radius: 4px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; font-size: 13px; }
+  .stats b { color: var(--accent); font-weight: 600; }
+  .progress { height: 8px; background: #0e0f11; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+  .progress div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .qitem, .fitem { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #22252a; font-size: 13px; }
+  .qitem .n, .fitem .n { flex: 1 1 180px; min-width: 140px; word-break: break-word; }
+  .fitem { flex-wrap: wrap; }
+  .fitem .acts { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+  .right { display: flex; flex-direction: column; gap: 16px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2a2d32; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 8px; max-width: 80vw; display: none; z-index: 9; }
+  #toast.err { border-color: var(--bad); }
+  .empty { color: var(--dim); font-size: 13px; padding: 10px 0; }
+  .setup { max-width: 640px; margin: 60px auto; }
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; padding: 10px; }
+    header { flex-wrap: wrap; gap: 4px 12px; }
+    header .lib { margin-left: 0; width: 100%; }
+    .listwrap { max-height: 60vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>UHF 13 · <span>Restore</span></h1>
+  <span class="dim">AI cleanup for rough video, on this PC's GPU</span>
+  <span class="lib" id="lib"></span>
+</header>
+
+<div id="setup" class="setup" hidden>
+  <section>
+    <h2>Where's the library?</h2>
+    <p class="dim">The folder with your shows and films. The Pi's network share works, for example <code>\\UHF13\uhf13</code>.</p>
+    <div class="row"><input type="text" id="libpath" size="40" value="\\UHF13\uhf13"><button class="primary" onclick="setLibrary()">Open</button></div>
+    <p class="dim">To skip this next time, add <code>library = "//UHF13/uhf13"</code> under <code>[upscale]</code> in config/station.toml.</p>
+  </section>
+</div>
+
+<main id="main" hidden>
+  <section>
+    <h2>Library</h2>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="folders" id="folders"></div>
+    <div class="tools">
+      <label><input type="checkbox" id="onlyRough" onchange="localStorage.setItem('restore.onlyRough', this.checked ? '1' : ''); renderFiles()"> only rough files</label>
+      <span class="grow"></span>
+      <button onclick="queueSelected()">Queue selected</button>
+      <button onclick="queueAllRough()">Queue all rough here</button>
+    </div>
+    <div class="listwrap"><table>
+      <thead><tr><th><input type="checkbox" id="all" onchange="toggleAll(this.checked)"></th><th>File</th><th>Picture</th><th>Length</th><th></th></tr></thead>
+      <tbody id="files"></tbody>
+    </table><div id="listmsg" class="empty"></div></div>
+  </section>
+
+  <div class="right">
+    <section>
+      <h2>Preview <span class="grow"></span><span class="dim" id="pvname" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div class="settings">
+        <span>Cleanup</span><input type="range" id="denoise" min="0" max="1" step="0.05"><span class="val" id="denoiseV"></span>
+        <span>Sharpness</span><input type="range" id="sharpen" min="0" max="1" step="0.05"><span class="val" id="sharpenV"></span>
+        <span title="Keeps out-of-focus backgrounds soft instead of letting the AI paint them into blobs">Soft backgrounds</span><input type="range" id="focus" min="0" max="1" step="0.1" title="Keeps out-of-focus backgrounds soft instead of letting the AI paint them into blobs"><span class="val" id="focusV"></span>
+        <span>File size</span><input type="range" id="cq" min="24" max="38" step="1"><span class="val" id="cqV"></span>
+        <span>Model</span>
+        <select id="model" style="background:#0e0f11;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px">
+          <option value="fast">Fast (real-world video)</option><option value="quality">High quality (about 5x slower)</option>
+        </select><span></span>
+        <span>Scene at</span><input type="range" id="at" min="2" max="95" step="1"><span class="val" id="atV"></span>
+        <span>Presets</span>
+        <div class="presets">
+          <button class="small" data-preset="auto" onclick="applyPreset('auto')" title="Each file gets its own: Very rough for badly blocky tapes, Light touch for HD files that look fine, Recommended for the rest">Auto</button>
+          <button class="small" data-preset="recommended" onclick="applyPreset('recommended')" title="The starting point: medium cleanup, light sharpening, about half the file size">Recommended</button>
+          <button class="small" data-preset="rough" onclick="applyPreset('rough')" title="For blocky, smeared files such as old DivX rips and VHS tapes">Very rough</button>
+          <button class="small" data-preset="light" onclick="applyPreset('light')" title="For files that are mostly fine: keeps grain and detail, a little larger">Light touch</button>
+        </div><span></span>
+        <span></span><span class="dim" id="autoNote"></span><span></span>
+        <span>Tape edges</span>
+        <label class="dim"><input type="checkbox" id="edges"> paint the torn lines and ragged black bars of VHS captures black</label><span></span>
+      </div>
+      <div class="row">
+        <button class="primary" id="pvbtn" onclick="preview()" disabled>Preview 20 seconds</button>
+        <button id="pvcancel" onclick="post('/api/preview/cancel')" hidden>Cancel</button>
+        <button id="pvqueue" onclick="queueCurrent()" disabled>Queue with these settings</button>
+        <span class="dim" id="pvstep"></span>
+      </div>
+      <div class="progress" id="pvprog" hidden><div></div></div>
+      <div id="pvresult"><div class="empty">Pick a file in the library list, then Preview. The left half of the picture is the file as it plays today; drag across it to compare.</div></div>
+    </section>
+
+    <section>
+      <h2>Queue <span class="grow"></span>
+        <button class="primary small" id="startbtn" onclick="post('/api/start')">Start</button>
+        <button class="small" id="stopbtn" onclick="post('/api/stop',{now:false})">Stop after this file</button>
+        <button class="small danger" id="stopnow" onclick="if(confirm('Stop now? The file in progress is thrown away and goes back in the queue.')) post('/api/stop',{now:true})">Stop now</button>
+      </h2>
+      <div id="job"></div>
+      <div id="queue"></div>
+    </section>
+
+    <section>
+      <h2>Finished</h2>
+      <div id="finished"></div>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let S = null, dir = "", listing = null, selected = null, checked = new Set(), lastPreviewState = null;
+// From PRESETS in upscale_ui.py. "Scene at" is left alone: it picks where to look, not how the file is treated.
+const PRESETS = /*PRESETS*/{};
+const PRESET_NAMES = { auto: "Auto", recommended: "Recommended", rough: "Very rough", light: "Light touch" };
+const defaults = { ...PRESETS.recommended, at: 30, auto: true, edges: true, focus: 0.8 };
+const saved = Object.assign({}, defaults, JSON.parse(localStorage.getItem("restore.settings.v2") || "{}"));
+let autoMode = !!saved.auto;
+for (const k of ["denoise", "sharpen", "cq", "model", "at", "focus"]) {
+  $(k).value = saved[k];
+  $(k).oninput = k === "at" || k === "focus" ? onSettings : () => { autoMode = false; onSettings(); };   // a hand on a slider ends Auto
+}
+$("edges").checked = !!saved.edges; $("edges").onchange = onSettings;
+$("onlyRough").checked = !!localStorage.getItem("restore.onlyRough");
+onSettings();
+
+function onSettings() {
+  const d = +$("denoise").value, sh = +$("sharpen").value, cq = +$("cq").value;
+  $("denoiseV").textContent = d < 0.25 ? "gentle" : d < 0.6 ? "medium" : "strong";
+  $("sharpenV").textContent = sh === 0 ? "off" : sh < 0.35 ? "light" : sh < 0.7 ? "medium" : "strong";
+  $("cqV").textContent = cq <= 28 ? "larger" : cq <= 33 ? "balanced" : "smallest";
+  $("atV").textContent = $("at").value + "% in";
+  const fo = +$("focus").value;
+  $("focusV").textContent = fo === 0 ? "off" : fo < 0.5 ? "light" : fo < 0.9 ? "medium" : "strong";
+  localStorage.setItem("restore.settings.v2", JSON.stringify({ denoise: d, sharpen: sh, cq, model: $("model").value,
+    at: +$("at").value, auto: autoMode, edges: $("edges").checked, focus: fo }));
+  for (const b of document.querySelectorAll("[data-preset]")) {
+    const p = PRESETS[b.dataset.preset];
+    b.classList.toggle("on", b.dataset.preset === "auto" ? autoMode
+      : !autoMode && Object.keys(p).every(k => String(p[k]) === String($(k).value)));
+  }
+  $("autoNote").textContent = !autoMode ? "" : selected
+    ? `Auto picked ${PRESET_NAMES[selected.preset]} for this file. Queued files each get their own.`
+    : "Each queued file gets the preset that suits it.";
+}
+function applyPreset(name) {
+  autoMode = name === "auto";
+  const p = PRESETS[autoMode ? (selected ? selected.preset : "recommended") : name];
+  for (const [k, v] of Object.entries(p)) $(k).value = v;
+  onSettings();
+}
+function settings() {
+  return { model: $("model").value, denoise: +$("denoise").value, sharpen: +$("sharpen").value, cq: +$("cq").value,
+           edges: $("edges").checked, focus: +$("focus").value, auto: autoMode };
+}
+function toast(msg, err) {
+  const t = $("toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", err ? 8000 : 5000);
+}
+async function api(url, body) {
+  const r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+async function post(url, body = {}) {
+  try { const d = await api(url, body); if (d.message) toast(d.message); poll(); return d; }
+  catch (e) { toast(e.message, true); }
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
+
+async function setLibrary() {
+  try { await api("/api/library", { path: $("libpath").value }); await poll(); go(""); } catch (e) { toast(e.message, true); }
+}
+
+async function go(d) {
+  dir = d; localStorage.setItem("restore.dir", d); checked.clear(); $("all").checked = false;
+  $("listmsg").textContent = "Reading the folder…"; $("files").innerHTML = ""; $("folders").innerHTML = "";
+  try { listing = await api("/api/list?dir=" + encodeURIComponent(d)); }
+  catch (e) { if (d) return go(""); $("listmsg").textContent = e.message; return; }
+  const parts = listing.dir ? listing.dir.split("/") : [];
+  $("crumbs").innerHTML = `<a onclick="go('')">${esc(listing.library)}</a>` + parts.map((p, i) =>
+    ` / <a onclick="go(${esc(JSON.stringify(parts.slice(0, i + 1).join("/")))})">${esc(p)}</a>`).join("");
+  $("folders").innerHTML = listing.folders.map(f =>
+    `<button onclick='go(${esc(JSON.stringify((listing.dir ? listing.dir + "/" : "") + f))})'>📁 ${esc(f)}</button>`).join("");
+  renderFiles();
+}
+
+function renderFiles() {
+  if (!listing) return;
+  const only = $("onlyRough").checked;
+  const files = listing.files.filter(f => !only || f.rough || f.status);
+  $("files").innerHTML = files.map(f => {
+    const pic = f.error ? `<span class="badge rough">${esc(f.error)}</span>` :
+      `${f.w}×${f.h} <span class="dim">${f.codec || ""} ${f.kbps} kbps</span><br>` +
+      (f.rough ? `<span class="badge rough">rough: ${esc(f.reason)}</span>` : `<span class="badge ok">looks fine</span>`);
+    const st = f.status ? `<span class="badge st-${f.status}">${{ done: "restored", applied: "swapped in" }[f.status] || f.status}</span>` : "";
+    return `<tr class="${selected && selected.path === f.path ? "sel" : ""}" onclick='pick(${esc(JSON.stringify(f.path))})'>
+      <td onclick="event.stopPropagation()"><input type="checkbox" ${checked.has(f.path) ? "checked" : ""} onchange='check(${esc(JSON.stringify(f.path))}, this.checked)'></td>
+      <td class="name">${esc(f.name)}</td><td>${pic}</td><td class="dim">${f.minutes ?? ""} min<br>${f.size_mb} MB</td><td>${st}</td></tr>`;
+  }).join("");
+  const hidden = listing.files.length - files.length;
+  $("listmsg").textContent = !listing.files.length ? (listing.folders.length ? "Open a folder above." : "No videos here.") :
+    hidden ? `${hidden} file${hidden > 1 ? "s" : ""} that look fine are hidden.` : "";
+}
+function check(p, on) { on ? checked.add(p) : checked.delete(p); }
+function toggleAll(on) {
+  const only = $("onlyRough").checked;
+  for (const f of listing.files) if (!only || f.rough || f.status) on ? checked.add(f.path) : checked.delete(f.path);
+  renderFiles();
+}
+async function queue(paths) {
+  if (!paths.length) return toast("Nothing to queue.", true);
+  const d = await post("/api/queue", { paths, settings: settings() });
+  if (d) toast(d.added ? `Queued ${d.added} file${d.added > 1 ? "s" : ""}. Press Start when you're ready.` : "Those are already queued or restored.");
+  refreshList();
+}
+const queueSelected = () => queue([...checked]);
+const queueAllRough = () => queue(listing.files.filter(f => f.rough && !f.status).map(f => f.path));
+const queueCurrent = () => selected && queue([selected.path]);
+
+async function pick(path) {
+  selected = listing.files.find(f => f.path === path);
+  $("pvname").textContent = selected.name;
+  $("pvbtn").disabled = false; $("pvqueue").disabled = false;
+  if (autoMode) applyPreset("auto");
+  renderFiles();
+  const old = await api("/api/preview?path=" + encodeURIComponent(path)).catch(() => null);
+  showResult(old);
+}
+async function preview() {
+  if (!selected) return;
+  const start = selected.minutes ? Math.max(0, selected.minutes * 60 * $("at").value / 100) : null;
+  await post("/api/preview", { path: selected.path, settings: settings(), start });
+}
+
+function showResult(r) {
+  if (!r) { $("pvresult").innerHTML = `<div class="empty">No preview of this file yet.</div>`; return; }
+  const v = `?t=${r.at}`;
+  const smaller = r.src_mb_per_hour ? Math.round(100 - 100 * r.mb_per_hour / r.src_mb_per_hour) : null;
+  $("pvresult").innerHTML = `
+    <div class="compare" id="cmp" style="aspect-ratio:${r.out_res.replace("x", " / ")}">
+      <img src="${r["before.png"]}${v}"><img class="after" src="${r["after.png"]}${v}"><div class="bar"></div>
+      <span class="tag l">As it plays now</span><span class="tag r">Restored</span>
+      <input type="range" min="0" max="100" value="50" oninput="cmp.style.setProperty('--cut', this.value + '%')">
+    </div>
+    <div class="stats">
+      <span>${r.in_res} → <b>${r.out_res}</b>${r.interlaced ? " (deinterlaced)" : ""}</span>
+      <span>size: <b>${r.mb_per_hour} MB/hour</b> <span class="dim">vs ${r.src_mb_per_hour} now${smaller !== null ? ` · ${smaller >= 0 ? smaller + "% smaller" : -smaller + "% larger"}` : ""}</span></span>
+      ${r.edges && r.edges.some(x => x) ? `<span class="dim">tape edges painted black: top ${r.edges[2]}, bottom ${r.edges[3]}, left ${r.edges[0]}, right ${r.edges[1]} px</span>` : ""}
+      <span class="dim">${r.fps} fps on the GPU · ${esc(r.settings.model)}, cleanup ${r.settings.denoise}, sharpness ${r.settings.sharpen}, soft backgrounds ${r.settings.focus ?? 0}, size ${r.settings.cq}</span>
+    </div>
+    <div class="row"><button class="small" onclick="playBoth()">▶ Play both</button><span class="dim">Both clips play in step.</span></div>
+    <div class="videos"><video id="vb" src="${r["before.mp4"]}${v}" controls muted></video><video id="va" src="${r["after.mp4"]}${v}" controls></video></div>`;
+}
+function playBoth() {
+  const a = $("va"), b = $("vb");
+  b.currentTime = a.currentTime = 0; a.play(); b.play();
+  a.ontimeupdate = () => { if (Math.abs(b.currentTime - a.currentTime) > 0.15) b.currentTime = a.currentTime; };
+  a.onpause = () => b.pause(); a.onplay = () => b.play();
+}
+
+let listTimer = null;
+function refreshList() { clearTimeout(listTimer); listTimer = setTimeout(() => listing && api("/api/list?dir=" + encodeURIComponent(dir)).then(l => { listing = l; renderFiles(); }).catch(() => {}), 300); }
+
+async function poll() {
+  try { S = await api("/api/state"); } catch { return; }
+  $("setup").hidden = !!S.library; $("main").hidden = !S.library;
+  $("lib").textContent = S.library ? `Library: ${S.library}` : "";
+  if (S.library && !listing && !poll.started) { poll.started = true; go(localStorage.getItem("restore.dir") || ""); }
+  renderPreviewJob(); renderQueue(); renderFinished();
+}
+
+function renderPreviewJob() {
+  const p = S.preview, working = p && p.state === "working";
+  $("pvbtn").disabled = !selected || working;
+  $("pvcancel").hidden = !working;
+  $("pvprog").hidden = !working;
+  if (working) {
+    $("pvstep").textContent = `${p.name}: ${p.step}${p.total ? ` · ${p.fps} fps` : ""}`;
+    $("pvprog").firstElementChild.style.width = (p.total ? 100 * p.done / p.total : 3) + "%";
+  } else $("pvstep").textContent = "";
+  const key = p && p.state + p.path + (p.result ? p.result.at : "");
+  if (p && key !== lastPreviewState) {
+    if (lastPreviewState !== null || p.state === "working") {
+      if (p.state === "done" && selected && selected.path === p.path) showResult(p.result);
+      if (p.state === "failed") toast("Preview failed: " + p.error, true);
+    }
+    lastPreviewState = key;
+  }
+}
+
+function renderQueue() {
+  const j = S.job;
+  $("startbtn").disabled = S.running || (!S.queue.length && !j);
+  $("stopbtn").disabled = !S.running; $("stopnow").disabled = !j;
+  if (j) {
+    const pct = j.total ? 100 * j.done / j.total : 0;
+    const eta = j.fps ? (j.total - j.done) / j.fps : 0;
+    const left = S.queue.reduce((t, q) => t + ((listing && listing.files.find(f => f.path === q.path) || {}).minutes || 0), 0);
+    $("job").innerHTML = `<div class="row"><b>${esc(j.name)}</b><span class="dim">${esc(j.step)}${j.total ? ` · ${pct.toFixed(1)}% · ${j.fps} fps · ${fmtTime(eta)} left` : ""}</span></div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      ${S.running ? "" : `<div class="dim">${esc(S.notice || "Stopping after this file.")}</div>`}`;
+  } else $("job").innerHTML = S.notice ? `<div class="dim">${esc(S.notice)}</div>` : "";
+  $("queue").innerHTML = S.queue.length ? S.queue.map((q, i) => `<div class="qitem"><span class="dim">${i + 1}.</span><span class="n">${esc(q.name)}</span>
+      <span class="dim">${q.preset ? "auto: " + PRESET_NAMES[q.preset] + " · " : ""}cleanup ${q.settings.denoise} · sharp ${q.settings.sharpen} · size ${q.settings.cq}</span>
+      <button class="small" onclick='post("/api/queue/remove",{path:${esc(JSON.stringify(q.path))}})'>✕</button></div>`).join("") +
+      `<div class="row" style="margin-top:6px"><span class="grow"></span><button class="small" onclick="if(confirm('Empty the queue?')) post('/api/queue/clear')">Clear queue</button></div>`
+    : (j ? "" : `<div class="empty">Nothing queued. Queue files from the library, then Start. You can leave it running overnight.</div>`);
+}
+
+function renderFinished() {
+  $("finished").innerHTML = S.finished.length ? S.finished.map(f => {
+    let act = "";
+    if (f.status === "done") act = f.renames
+      ? `<button class="small" disabled title="This file would be renamed to .mkv; that needs the station update.">Swap in</button><span class="dim" title="An .avi becomes .mkv; swapping it in needs the station update">needs station update</span>`
+      : `<button class="small primary" onclick='swapIn(${esc(JSON.stringify(f.path))})'>Swap in</button>`;
+    if (f.status === "applied") act = `<button class="small" onclick='undo(${esc(JSON.stringify(f.path))})' title="Put the original back; then you can Redo or Delete">Undo</button>`;
+    if (f.status === "done" || f.status === "failed") {
+      const p = esc(JSON.stringify(f.path));
+      act += `<button class="small" onclick='redo(${p})' title="Delete this result and queue the file again with the settings in the Preview panel">Redo</button>` +
+             `<button class="small" onclick='discard(${p})' title="Delete this result; the original isn't touched">Delete</button>`;
+    }
+    const label = { done: "restored", applied: "swapped in", failed: "failed" }[f.status] || f.status;
+    const size = f.status === "failed" ? `<span class="dim">${esc(f.error)}</span>` :
+      `<span class="dim">${f.src_mb} → ${f.out_mb} MB</span>`;
+    return `<div class="fitem"><span class="badge st-${f.status}">${label}</span><span class="n">${esc(f.name)}</span>${size}<span class="acts">${act}</span></div>`;
+  }).join("") : `<div class="empty">Restored files show up here. Check one, then Swap it into the library; the original is kept, and Undo puts it back.</div>`;
+}
+async function swapIn(path) {
+  if (!confirm("Swap the restored file into the library? The original is moved to the work folder, and Undo puts it back.")) return;
+  await post("/api/apply", { path }); refreshList();
+}
+async function undo(path) { await post("/api/undo", { path }); refreshList(); }
+async function redo(path) {
+  if (!confirm("Delete this restored copy and queue the file again with the settings in the Preview panel?")) return;
+  await post("/api/redo", { path, settings: settings() }); refreshList();
+}
+async function discard(path) {
+  if (!confirm("Delete this restored copy? The original file isn't touched.")) return;
+  await post("/api/discard", { path }); refreshList();
+}
+
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

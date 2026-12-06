@@ -5,6 +5,7 @@ The CRT shows about 480 lines, so each file is restored at 4x by Real-ESRGAN and
 clean, square-pixel 480p. The AI works as a restorer rather than a resolution boost, and the output stays
 small: clean video compresses far better than noisy video, and it is encoded as HEVC on the GPU (NVENC).
 
+    python tools/upscale.py ui                           # the Restore page: browse, preview, queue, swap in
     python tools/upscale.py plan                         # writes upscale-plan.csv, worst first; changes nothing
     python tools/upscale.py plan --match MonsterVision   # pick files by name/folder, at any resolution
     python tools/upscale.py preview "E:/Show/ep.avi"     # 20 s before/after clip + still, to judge settings
@@ -22,7 +23,7 @@ least while the files aren't on air: Windows won't move a file that mpv has open
 
 Settings: --denoise 0-1 (how hard to scrub noise and blocks; 0.5 default), --sharpen 0-1 (extra contrast-
 adaptive sharpening after restoring; 0.3 default), --model fast|quality (quality is ~5x slower),
---cq (encoder quality: lower = bigger and better; 28 default), --codec hevc|h264, --height (480).
+--cq (encoder quality: lower = bigger and better; 32 default), --codec hevc|h264, --height (480).
 
 The work folder (staging, originals, previews, logs) comes from --work, or [upscale] work_dir in
 config/station.toml. Put it on a big drive: restored files take roughly 150-300 MB per hour of video.
@@ -50,12 +51,11 @@ import threading
 import time
 import tomllib
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS_DIR = ROOT / "data" / "models"
 RELEASES = "https://github.com/xinntao/Real-ESRGAN/releases/download"
 MODEL_FILES = {
     "realesr-general-x4v3.pth": f"{RELEASES}/v0.2.5.0/realesr-general-x4v3.pth",
@@ -67,6 +67,10 @@ TEXT_SUBS = {"subrip", "ass", "ssa", "mov_text", "webvtt", "text"}
 # Containers that can carry HEVC and our stream mix as-is; anything else becomes .mkv.
 KEEP_SUFFIX = {".mkv", ".mp4", ".m4v", ".mov"}
 PLAN_FIELDS = ["path", "kind", "width", "height", "codec", "minutes", "size_mb", "kbps"]
+# The same files the station's scanner reads (station/library/scanner.py).
+VIDEO_EXTENSIONS = {".mp4", ".m4v", ".mkv", ".avi", ".mov", ".mpg", ".mpeg", ".ts", ".m2ts", ".webm",
+                    ".wmv", ".flv", ".vob", ".ogv", ".3gp", ".divx"}
+SKIP_FOLDERS_LOWER = {"system volume information", "lost+found", "recycler", "recycled", "$recycle.bin"}
 
 
 # ---------------------------------------------------------------------------------------------- settings
@@ -78,9 +82,11 @@ class Settings:
     sharpen: float = 0.3
     height: int = 480
     codec: str = "hevc"
-    cq: int = 28
+    cq: int = 32
     stabilize: float = 4.0
     batch: int = 4
+    edges: bool = True   # paint tape junk around the picture black (see detect_edges)
+    focus: float = 0.8   # 0-1: keep out-of-focus areas soft instead of letting the AI paint them (see guard)
 
 
 def station_config() -> dict:
@@ -118,10 +124,16 @@ class Source:
     duration: float
     audio: list[str]  # codec names, in stream order
     subs: list[str]
+    edges: tuple[int, int, int, int] = (0, 0, 0, 0)  # left, right, top, bottom: source pixels to paint black
 
     @property
     def deinterlace(self) -> list[str]:
         return [f"bwdif=mode=send_frame:parity={self.field}"] if self.field else []
+
+    @property
+    def mask(self) -> list[str]:
+        l, r, t, b = self.edges
+        return [f"fillborders=left={l}:right={r}:top={t}:bottom={b}:mode=fixed:color=black"] if any(self.edges) else []
 
 
 def parse_rate(*candidates: str | None) -> str:
@@ -154,7 +166,71 @@ def detect_fields(path: Path, duration: float) -> str:
     return ""
 
 
-def probe(path: Path) -> Source:
+EDGE_ROWS = 0.04   # most of the height that counts as top or bottom junk (19 lines of 480)
+EDGE_COLS = 0.08   # most of the width that counts as a side bar (51 of 640 pixels)
+
+
+def edges_from_frames(f) -> tuple[int, int, int, int]:
+    """(left, right, top, bottom) from grey frames shaped (n, h, w), sampled across the file.
+
+    Top and bottom: VHS captures carry a band of torn, jittering lines at the bottom (head switching) and
+    often caption data and half-lines at the top. Those rows differ from the row two above them (same
+    field) far more than the picture just inside does. Sides: columns that are black in nine of ten
+    sampled frames are a capture bar; their ragged inner edge gets two pixels of margin."""
+    import numpy as np
+
+    n, h, w = f.shape
+    vd = np.median(np.abs(f[:, 2:] - f[:, :-2]).mean(axis=2), axis=0)   # vd[y]: row y against row y + 2
+    rows = max(2, int(h * EDGE_ROWS))
+
+    def run(scores, ref):
+        ref = max(float(ref), 1.0)   # in flat or black areas the ratio means nothing
+        k = 0
+        while k < rows and scores[k] > 2.0 * ref:
+            k += 1
+        return min(k + 1, rows) if k else 0
+
+    top = run([vd[k] for k in range(rows)], np.median(vd[rows:3 * rows]))
+    bottom = run([vd[h - 3 - k] for k in range(rows)], np.median(vd[h - 2 - 3 * rows:h - 2 - rows]))
+
+    cols = max(2, int(w * EDGE_COLS))
+    # Capture bars measure 1-8 here; the darkest film picture seen at an edge (Plan 9 night scenes) 18-33.
+    dark = np.percentile(f.mean(axis=1), 90, axis=0) < 12   # per column
+
+    def side(order):
+        k = 0
+        while k < cols and dark[order[k]]:
+            k += 1
+        return min(k + 2, cols) if k else 0
+
+    return side(range(w)), side(range(w - 1, -1, -1)), top, bottom
+
+
+def detect_edges(path: Path, info: Source) -> tuple[int, int, int, int]:
+    """Look at 48 frames from across the file for tape junk around the picture (standard definition only:
+    digital and HD transfers don't have it)."""
+    import numpy as np
+
+    w, h = info.width, info.height
+    frames = []
+    for at in (0.15, 0.3, 0.45, 0.6, 0.75, 0.9):
+        try:
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{info.duration * at:.1f}",
+                                  "-i", str(path), "-map", "0:v:0", "-vf", r"select=not(mod(n\,5))",
+                                  "-fps_mode", "passthrough", "-frames:v", "8", "-pix_fmt", "gray",
+                                  "-f", "rawvideo", "-"], capture_output=True, timeout=120).stdout
+        except subprocess.TimeoutExpired:
+            continue
+        k = len(raw) // (w * h)
+        if k:
+            frames.append(np.frombuffer(raw[:k * w * h], np.uint8).reshape(k, h, w))
+    if sum(len(x) for x in frames) < 12:
+        return (0, 0, 0, 0)
+    return edges_from_frames(np.concatenate(frames).astype(np.float32))
+
+
+def probe(path: Path, analyze: bool = True) -> Source:
+    """What's in the file. analyze=False skips looking at the picture (interlacing, tape edges)."""
     path = Path(path)
     if not path.exists():
         raise RuntimeError(f"file not found: {path}"
@@ -177,8 +253,8 @@ def probe(path: Path) -> Source:
     duration = float(data.get("format", {}).get("duration") or v.get("duration") or 0)
     order = v.get("field_order")
     field = ({"tt": "tff", "tb": "tff", "bb": "bff", "bt": "bff"}.get(order)
-             or ("" if order == "progressive" else detect_fields(path, duration)))
-    return Source(
+             or ("" if order == "progressive" or not analyze else detect_fields(path, duration)))
+    src = Source(
         width=v["width"], height=v["height"], sar=sar,
         fps=parse_rate(v.get("avg_frame_rate"), v.get("r_frame_rate")),
         field=field,
@@ -186,6 +262,9 @@ def probe(path: Path) -> Source:
         audio=[s.get("codec_name", "") for s in streams if s.get("codec_type") == "audio"],
         subs=[s.get("codec_name", "") for s in streams if s.get("codec_type") == "subtitle"],
     )
+    if analyze and src.height <= 576 and duration > 30:
+        src.edges = detect_edges(path, src)
+    return src
 
 
 def output_size(src: Source, height: int) -> tuple[int, int]:
@@ -215,8 +294,18 @@ def backup_path(work: Path, src: Path) -> Path:
 
 # ---------------------------------------------------------------------------------------------- ffmpeg
 
-def decode_cmd(src: Path, info: Source, start: float | None, seconds: float | None) -> list[str]:
-    vf = info.deinterlace + ["format=rgb24"]
+def decode_size(info: Source, height: int) -> tuple[int, int]:
+    """The frame size handed to the AI. Anything taller than the output is shrunk to it first: the AI works
+    at 4x, so a 1080p frame would mean an 8K picture for a 480-line result, about 5x slower for nothing."""
+    if info.height <= height:
+        return info.width, info.height
+    return max(2, round(info.width * height / info.height / 2) * 2), height
+
+
+def decode_cmd(src: Path, info: Source, start: float | None, seconds: float | None,
+               size: tuple[int, int] | None = None) -> list[str]:
+    vf = info.mask + info.deinterlace + ([f"scale={size[0]}:{size[1]}:flags=area"] if size and size != (info.width, info.height)
+                             else []) + ["format=rgb24"]
     cmd = ["ffmpeg", "-v", "error", "-nostdin"]
     if start:
         cmd += ["-ss", f"{start:.3f}"]
@@ -226,6 +315,13 @@ def decode_cmd(src: Path, info: Source, start: float | None, seconds: float | No
     return cmd + ["-map", "0:v:0", "-an", "-sn", "-dn", "-sws_flags", "bicubic+accurate_rnd+full_chroma_int",
                   "-vf", ",".join(vf), "-fps_mode", "cfr", "-r", info.fps,
                   "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
+
+
+def muxer_args(dst: Path) -> list[str]:
+    """Name the container outright: by extension alone ffmpeg writes .m4v as an iPod file, which can't
+    hold HEVC. (A .partial suffix in the name would also confuse the guess.)"""
+    fmt = {".mp4": "mp4", ".m4v": "mp4", ".mov": "mov", ".mkv": "matroska"}.get(dst.suffix.lower())
+    return ["-f", fmt] if fmt else []
 
 
 def video_codec_args(s: Settings, mp4: bool) -> list[str]:
@@ -280,16 +376,21 @@ def encode_cmd(src: Path, dst: Path, info: Source, size: tuple[int, int], s: Set
                     cmd += [f"-c:s:{i}", "srt"]
     cmd += ["-vf", ",".join(vf), *video_codec_args(s, mp4),
             "-colorspace", "smpte170m", "-color_primaries", "smpte170m", "-color_trc", "smpte170m",
-            "-color_range", "tv", "-metadata:s:v:0", "title=", str(dst)]
+            "-color_range", "tv", "-metadata:s:v:0", "title=", *muxer_args(dst), str(dst)]
     return cmd
 
 
 # ---------------------------------------------------------------------------------------------- the AI
 
+def models_dir() -> Path:
+    """<data_dir>/models, next to the station database (data_dir from config/station.toml)."""
+    return db_path(None).parent / "models"
+
+
 def ensure_model(name: str) -> Path:
-    path = MODELS_DIR / name
+    path = models_dir() / name
     if not path.exists():
-        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         print(f"downloading {name} from the official Real-ESRGAN release ...")
         tmp = path.with_suffix(".part")
         urllib.request.urlretrieve(MODEL_FILES[name], tmp)
@@ -331,7 +432,41 @@ class Restorer:
         self.scale = desc.scale
         self.model = desc.model.to(self.dev).half().eval()
 
-    def __call__(self, frames, out_h: int, out_w: int):
+    def _gauss(self, x, sigma: float):
+        F = self.F
+        r = max(1, int(sigma * 3))
+        k = self.torch.arange(-r, r + 1, device=x.device, dtype=x.dtype)
+        k = self.torch.exp(-k * k / (2 * sigma * sigma))
+        k = k / k.sum()
+        c = x.shape[1]
+        x = F.conv2d(F.pad(x, (r, r, 0, 0), mode="replicate"), k.view(1, 1, 1, -1).repeat(c, 1, 1, 1), groups=c)
+        return F.conv2d(F.pad(x, (0, 0, r, r), mode="replicate"), k.view(1, 1, -1, 1).repeat(c, 1, 1, 1), groups=c)
+
+    def guard(self, x, y, strength: float):
+        """Undo contrast the AI invented. Where the source is out of focus (a soft background behind an
+        actor) the AI can't tell deliberate blur from damage and paints it into hard-edged blobs. Compare
+        mid-scale detail in the AI's picture with the source's: removing blocks and noise lowers it, so
+        that cleanup is untouched; where the AI raised it a lot, blend toward a smoothed copy of its own
+        result (still clean, but soft again). x: source batch (N,3,h,w); y: AI result at output size."""
+        g = self._gauss
+        coef = self.torch.tensor([0.299, 0.587, 0.114], device=y.device).view(1, 3, 1, 1)
+        yd = self.F.interpolate(y, size=x.shape[-2:], mode="area") if y.shape[-2:] != x.shape[-2:] else y
+
+        def energy(img):
+            lum = (img * coef).sum(1, keepdim=True)
+            return g((g(lum, 1.0) - g(lum, 3.0)) ** 2, 4.0)
+
+        gain = self.torch.sqrt((energy(yd) + 1e-5) / (energy(x) + 1e-5))
+        lo = 1.1 + 0.6 * (1 - strength)          # strength 1: pull back from 1.1x invented contrast
+        keep = 1 - ((gain - lo) / 0.4).clamp(0, 1)
+        keep = g(keep, 2.0)
+        keep = keep * keep * (3 - 2 * keep)
+        keep = self.F.interpolate(keep, size=y.shape[-2:], mode="bilinear", align_corners=False)
+        if float(keep.min()) > 0.995:
+            return y
+        return keep * y + (1 - keep) * g(y, 4.0)
+
+    def __call__(self, frames, out_h: int, out_w: int, focus: float = 0.0):
         """uint8 NHWC numpy batch -> restored uint8 NHWC numpy batch at (out_h, out_w)."""
         torch, F = self.torch, self.F
         with torch.inference_mode():
@@ -339,26 +474,58 @@ class Restorer:
             x = x.permute(0, 3, 1, 2).half().div_(255)
             y = self.model(x).float()
             y = F.interpolate(y, size=(out_h, out_w), mode="bicubic", antialias=True, align_corners=False)
+            if focus > 0:
+                y = self.guard(x.float(), y, min(focus, 1.0))
             y = y.clamp_(0, 1).mul_(255).round_().to(torch.uint8).permute(0, 2, 3, 1).contiguous()
             return y.cpu().numpy()
 
 
+class Cancelled(Exception):
+    pass
+
+
+def _drain(q: queue.Queue) -> None:
+    """Empty a frame queue until its reader signs off (None), so the reader thread can finish."""
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        try:
+            if q.get(timeout=1) is None:
+                return
+        except queue.Empty:
+            pass
+
+
+def _remove(path: Path) -> None:
+    """Delete a half-written file, retrying briefly while Windows releases it; never raises."""
+    for _ in range(20):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except OSError:
+            time.sleep(0.25)
+
+
 def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
-            start: float | None = None, seconds: float | None = None, quiet: bool = False) -> dict:
+            start: float | None = None, seconds: float | None = None, quiet: bool = False,
+            progress=None, cancel: threading.Event | None = None, info: Source | None = None) -> dict:
     """Decode -> AI on the GPU -> NVENC encode, all through pipes (no frames on disk). Writes dst
-    atomically: a .partial file that is renamed only once the result checks out."""
+    atomically: a .partial file that is renamed only once the result checks out. progress(done, total,
+    fps) is called about twice a second; setting `cancel` stops it and raises Cancelled."""
     import numpy as np
 
-    info = probe(src)
+    info = info or probe(src)
+    if not s.edges:
+        info = replace(info, edges=(0, 0, 0, 0))
     w, h = output_size(info, s.height)
-    total = int((seconds or info.duration) * float(Fraction(info.fps))) or 1
+    total =int((seconds or info.duration) * float(Fraction(info.fps))) or 1
     dst.parent.mkdir(parents=True, exist_ok=True)
     log.parent.mkdir(parents=True, exist_ok=True)
     partial = dst.with_name(dst.stem + ".partial" + dst.suffix)
-    frame_bytes = info.width * info.height * 3
+    in_w, in_h = decode_size(info, s.height)
+    frame_bytes = in_w * in_h * 3
 
     errlog = open(log, "wb")
-    dec = subprocess.Popen(decode_cmd(src, info, start, seconds), stdout=subprocess.PIPE, stderr=errlog,
+    dec = subprocess.Popen(decode_cmd(src, info, start, seconds, (in_w, in_h)), stdout=subprocess.PIPE, stderr=errlog,
                            bufsize=frame_bytes * 8)
     enc = subprocess.Popen(encode_cmd(src, partial, info, (w, h), s, start, seconds), stdin=subprocess.PIPE,
                            stderr=errlog, bufsize=w * h * 3 * 8)
@@ -379,7 +546,7 @@ def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
                 n_frames = got // frame_bytes
                 if n_frames:
                     arr = np.frombuffer(buf, np.uint8, n_frames * frame_bytes)
-                    inq.put(arr.reshape(n_frames, info.height, info.width, 3))
+                    inq.put(arr.reshape(n_frames, in_h, in_w, 3))
                 if got < len(buf):
                     break
         except BaseException as e:  # noqa: BLE001 - surfaced by the main thread
@@ -404,10 +571,15 @@ def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
     done = 0
     try:
         while (batch := inq.get()) is not None:
-            outq.put(ai(batch, h, w))
+            outq.put(ai(batch, h, w, s.focus))
             done += len(batch)
             now = time.monotonic()
-            if not quiet and now - last >= 1:
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            if progress and now - last >= 0.5:
+                last = now
+                progress(min(done, total), total, done / (now - t0))
+            elif not quiet and not progress and now - last >= 1:
                 last = now
                 fps = done / (now - t0)
                 eta = max(total - done, 0) / fps if fps else 0
@@ -416,6 +588,12 @@ def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
             if errors:
                 break
         outq.put(None)
+        if batch is not None:
+            # Stopped early because the encoder or decoder failed: end both, so the reader isn't left
+            # blocked on a full queue (joining it would then wait forever).
+            for p in (dec, enc):
+                p.kill()
+            _drain(inq)
         for t in threads:
             t.join()
         enc.wait()
@@ -423,11 +601,17 @@ def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
     except BaseException:
         for p in (dec, enc):
             p.kill()
+        for p in (dec, enc):
+            try:
+                p.wait(10)  # Windows keeps the file locked until the process has really gone
+            except subprocess.TimeoutExpired:
+                pass
+        _drain(inq)
         errlog.close()
-        partial.unlink(missing_ok=True)
+        _remove(partial)
         raise
     finally:
-        if not quiet:
+        if not quiet and not progress:
             print("\r" + " " * 78 + "\r", end="")
     errlog.close()
     elapsed = time.monotonic() - t0
@@ -440,7 +624,7 @@ def restore(src: Path, dst: Path, s: Settings, ai: Restorer, log: Path,
     elif done < total * 0.98:
         problem = f"only {done} of ~{total} frames came out of the decoder"
     else:
-        got = probe(partial)
+        got = probe(partial, analyze=False)
         want = seconds or info.duration
         if abs(got.duration - want) > max(2.0, want * 0.01):
             problem = f"restored file is {got.duration:.1f} s long, source is {want:.1f} s"
@@ -527,7 +711,43 @@ def cmd_plan(a) -> None:
 
 def settings_from(a) -> Settings:
     return Settings(model=a.model, denoise=a.denoise, sharpen=a.sharpen, height=a.height,
-                    codec=a.codec, cq=a.cq, stabilize=a.stabilize, batch=a.batch)
+                    codec=a.codec, cq=a.cq, stabilize=a.stabilize, batch=a.batch,
+                    edges=not a.keep_edges, focus=a.focus)
+
+
+def make_preview(src: Path, s: Settings, ai: Restorer, work: Path, start: float | None = None,
+                 seconds: float = 20, progress=None, cancel=None, info: Source | None = None) -> dict:
+    """Restore a short clip and make what's needed to compare it: a still of each side at the same moment
+    and a browser-playable clip of each side (H.264), all at the restored file's size."""
+    info = info or probe(src)
+    if start is None:
+        start = max(0.0, min(info.duration * 0.3, info.duration - seconds))
+    w, h = output_size(info, s.height)
+    tag = f"{src.stem}-{int(start)}s-{s.model}-dn{s.denoise:g}-sh{s.sharpen:g}-cq{s.cq}-fg{s.focus:g}{'' if s.edges else '-e0'}"
+    out = work / "previews"
+    restored = out / f"{tag}-restored.mkv"
+    stats = restore(src, restored, s, ai, work / "logs" / f"{tag}.log", start, seconds, quiet=True,
+                    progress=progress, cancel=cancel, info=info)
+    files = {k: out / f"{tag}-{k}" for k in ("before.png", "after.png", "before.mp4", "after.mp4")}
+    mid = seconds / 2
+    deint = "".join(f + "," for f in info.deinterlace)
+    scale = f"scale={w}:{h}:flags=bicubic,setsar=1"  # the original as the station shows it today
+    run = lambda *a: subprocess.run(["ffmpeg", "-y", "-v", "error", "-nostdin", *a], check=True)  # noqa: E731
+    # Each side is seeked on its own: exact on the restored clip (it starts at 0) and on the original.
+    run("-ss", f"{start + mid:.3f}", "-i", str(src), "-frames:v", "1", "-vf", deint + scale,
+        str(files["before.png"]))
+    run("-ss", f"{mid:.3f}", "-i", str(restored), "-frames:v", "1", str(files["after.png"]))
+    h264 = ["-c:v", "h264_nvenc", "-cq", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart"]
+    run("-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", str(src), "-vf", deint + scale,
+        "-map", "0:v:0", "-map", "0:a:0?", *h264, str(files["before.mp4"]))
+    run("-i", str(restored), "-map", "0:v:0", "-map", "0:a:0?", *h264, str(files["after.mp4"]))
+    return {"start": start, "seconds": seconds, "in_res": f"{info.width}x{info.height}", "out_res": f"{w}x{h}",
+            "interlaced": bool(info.field), "fps": stats["fps"], "restored": restored,
+            "edges": list(info.edges) if s.edges else [0, 0, 0, 0],
+            "mb_per_hour": round(restored.stat().st_size / 1e6 * 3600 / seconds),
+            "src_mb_per_hour": round(src.stat().st_size / 1e6 * 3600 / info.duration) if info.duration else None,
+            **files}
 
 
 def cmd_preview(a) -> None:
@@ -535,28 +755,17 @@ def cmd_preview(a) -> None:
     work = work_dir(a.work)
     s = settings_from(a)
     info = probe(src)
-    start = a.start if a.start is not None else max(0.0, min(info.duration * 0.3, info.duration - a.seconds))
-    w, h = output_size(info, s.height)
-    tag = f"{src.stem}-{int(start)}s-{s.model}-dn{s.denoise:g}-sh{s.sharpen:g}"
-    out_dir = work / "previews"
-    restored = out_dir / f"{tag}-restored.mkv"
-    print(f"{src.name}: {info.width}x{info.height} -> {w}x{h}, {a.seconds:g} s from {start:.0f} s")
-    stats = restore(src, restored, s, Restorer(s), work / "logs" / f"{tag}.log", start, a.seconds)
-    # Left: the original scaled the ordinary way (what the station plays now). Right: restored.
-    side = out_dir / f"{tag}-compare.mp4"
-    still = out_dir / f"{tag}-compare.png"
-    # setpts lines both sides up from their first frame (seeking in an AVI doesn't land at exactly 0).
-    base = (f"[0:v]{''.join(f + ',' for f in info.deinterlace)}scale={w}:{h}:flags=bicubic,setsar=1,"
-            f"setpts=PTS-STARTPTS[a];[1:v]setsar=1,setpts=PTS-STARTPTS[b];[a][b]hstack")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{a.seconds:.3f}", "-i", str(src),
-                    "-i", str(restored), "-filter_complex", base + "[v]", "-map", "[v]", "-map", "1:a?",
-                    "-c:v", "h264_nvenc", "-cq", "18", "-c:a", "aac", str(side)], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a.seconds / 2:.3f}", "-i", str(side),
-                    "-frames:v", "1", str(still)], check=True)
-    print(f"  {stats['fps']} fps on the GPU")
-    print(f"  side by side (left original, right restored): {side}")
-    print(f"  still frame: {still}")
-    print(f"  restored clip on its own: {restored}  ({restored.stat().st_size / 1e6:.1f} MB for {a.seconds:g} s)")
+    print(f"{src.name}: {info.width}x{info.height}{' interlaced' if info.field else ''}, "
+          f"{a.seconds:g} s clip")
+    if any(info.edges) and s.edges:
+        print("  tape edges painted black (left, right, top, bottom px): " + ", ".join(map(str, info.edges)))
+    r = make_preview(src, s, Restorer(s), work, a.start, a.seconds, info=info)
+    print(f"  {r['fps']} fps on the GPU; restored size ~{r['mb_per_hour']} MB per hour "
+          f"(original {r['src_mb_per_hour']} MB per hour)")
+    print(f"  before still: {r['before.png']}")
+    print(f"  after still:  {r['after.png']}")
+    print(f"  before clip:  {r['before.mp4']}")
+    print(f"  after clip:   {r['after.mp4']}")
 
 
 def cmd_run(a) -> None:
@@ -627,92 +836,107 @@ def relink(conn: sqlite3.Connection, old: str, new: str) -> str:
     return ""
 
 
+def apply_one(work: Path, e: dict, conn: sqlite3.Connection | None) -> dict:
+    """Swap one restored file into the library: original to <work>/originals, restored into its place.
+    With conn, a changed name (.avi -> .mkv) is relinked in that database. Raises RuntimeError(reason)."""
+    src, out = Path(e["src"]), Path(e["out"])
+    final = src.with_suffix(out.suffix)
+    backup = backup_path(work, src)
+    try:
+        st = src.stat()
+    except FileNotFoundError:
+        raise RuntimeError("the original is no longer there") from None
+    if st.st_size != e["src_size"] or st.st_mtime != e["src_mtime"]:
+        raise RuntimeError("the original changed since it was restored; restore it again")
+    if not out.exists():
+        raise RuntimeError(f"restored file missing: {out}")
+    if final != src and final.exists():
+        raise RuntimeError(f"{final.name} already exists")
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.move(src, backup)
+    except OSError as err:
+        raise RuntimeError(f"couldn't move the original (playing right now?): {err}") from None
+    try:
+        shutil.move(out, final)
+    except OSError as err:
+        shutil.move(backup, src)
+        raise RuntimeError(f"couldn't move the restored file into place: {err}") from None
+    note = ""
+    if conn is not None:
+        note = relink(conn, str(src), str(final))
+        conn.commit()
+    entry = {**e, "status": "applied", "final": str(final), "backup": str(backup)}
+    log_manifest(work, entry)
+    return {"original": str(src), "backup": str(backup), "restored": str(final), "note": note}
+
+
+def undo_one(work: Path, orig: Path, backup: Path, restored: Path, conn: sqlite3.Connection | None) -> None:
+    """Put an original back; the restored file goes back to staging so it can be applied again."""
+    if not backup.exists():
+        raise RuntimeError(f"backup missing: {backup}")
+    staged = staged_path(work, orig)
+    try:
+        if restored.exists():
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(restored, staged)
+        shutil.move(backup, orig)
+    except OSError as err:
+        raise RuntimeError(f"couldn't undo {orig.name}: {err}") from None
+    if conn is not None:
+        relink(conn, str(restored), str(orig))
+        conn.commit()
+    e = read_manifest(work).get(str(orig))
+    if e:
+        log_manifest(work, {**e, "status": "done", "out": str(staged)})
+
+
 def cmd_apply(a) -> None:
     work = work_dir(a.work)
-    m = read_manifest(work)
-    ready = [e for e in m.values() if e["status"] == "done"]
+    ready = [e for e in read_manifest(work).values() if e["status"] == "done"]
     if not ready:
         print("nothing waiting to be applied")
         return
     conn = sqlite3.connect(db_path(a.db), timeout=30)
     undo_file = Path(f"upscale-undo-{time.strftime('%Y%m%d-%H%M%S')}.csv")
     undo_rows = []
-    applied = skipped = 0
     for e in ready:
-        src, out = Path(e["src"]), Path(e["out"])
-        final = src.with_suffix(out.suffix)
-        backup = backup_path(work, src)
         try:
-            st = src.stat()
-        except FileNotFoundError:
-            print(f"  skipped, original no longer there: {src}")
-            skipped += 1
+            row = apply_one(work, e, conn)
+        except RuntimeError as err:
+            print(f"  skipped {Path(e['src']).name}: {err}")
             continue
-        if st.st_size != e["src_size"] or st.st_mtime != e["src_mtime"]:
-            print(f"  skipped, original changed since it was restored (re-plan it): {src}")
-            skipped += 1
-            continue
-        if not out.exists() or (final != src and final.exists()):
-            print(f"  skipped, {'restored file missing' if not out.exists() else 'target exists'}: {final}")
-            skipped += 1
-            continue
-        backup.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.move(src, backup)
-        except OSError as err:
-            print(f"  skipped, couldn't move the original (playing right now?): {src} ({err})")
-            skipped += 1
-            continue
-        try:
-            shutil.move(out, final)
-        except OSError as err:
-            shutil.move(backup, src)
-            print(f"  skipped, couldn't move the restored file into place: {final} ({err})")
-            skipped += 1
-            continue
-        note = relink(conn, str(src), str(final))
-        conn.commit()
-        undo_rows.append({"original": str(src), "backup": str(backup), "restored": str(final), "note": note})
-        log_manifest(work, {**e, "status": "applied", "final": str(final), "backup": str(backup)})
-        applied += 1
-        print(f"  {src.name} -> {final.name}" + (f"  ({note})" if note else ""))
+        undo_rows.append(row)
+        print(f"  {Path(row['original']).name} -> {Path(row['restored']).name}"
+              + (f"  ({row['note']})" if row["note"] else ""))
     conn.close()
     if undo_rows:
         with open(undo_file, "w", newline="", encoding="utf-8") as f:
             wr = csv.DictWriter(f, fieldnames=["original", "backup", "restored", "note"])
             wr.writeheader()
             wr.writerows(undo_rows)
-    print(f"{applied} applied, {skipped} skipped" + (f"; undo file: {undo_file}" if undo_rows else ""))
+    print(f"{len(undo_rows)} applied, {len(ready) - len(undo_rows)} skipped"
+          + (f"; undo file: {undo_file}" if undo_rows else ""))
     print(f"Originals are in {work / 'originals'}. Delete them yourself once you're happy with the results.")
 
 
 def cmd_undo(a) -> None:
     work = work_dir(a.work)
     conn = sqlite3.connect(db_path(a.db), timeout=30)
-    m = read_manifest(work)
     n = 0
     for r in reversed(list(csv.DictReader(open(a.undo, encoding="utf-8")))):
-        orig, backup, restored = Path(r["original"]), Path(r["backup"]), Path(r["restored"])
-        if not backup.exists():
-            print(f"  backup missing, left as is: {backup}")
-            continue
         try:
-            if restored.exists():
-                staged = staged_path(work, orig)
-                staged.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(restored, staged)  # back to staging, so it can be re-applied
-            shutil.move(backup, orig)
-        except OSError as err:
-            print(f"  couldn't undo {orig}: {err}")
-            continue
-        relink(conn, str(restored), str(orig))
-        conn.commit()
-        e = m.get(str(orig))
-        if e:
-            log_manifest(work, {**e, "status": "done", "out": str(staged_path(work, orig))})
-        n += 1
+            undo_one(work, Path(r["original"]), Path(r["backup"]), Path(r["restored"]), conn)
+            n += 1
+        except RuntimeError as err:
+            print(f"  {err}")
     conn.close()
     print(f"{n} originals restored to the library")
+
+
+def cmd_ui(a) -> None:
+    import upscale_ui
+    upscale_ui.serve(work_dir(a.work), a.library, a.port, a.pi, open_browser=not a.no_browser)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -727,10 +951,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--sharpen", type=float, default=0.3, help="extra sharpening after restoring, 0-1")
         p.add_argument("--height", type=int, default=480, help="output lines (the CRT shows ~480)")
         p.add_argument("--codec", choices=["hevc", "h264"], default="hevc")
-        p.add_argument("--cq", type=int, default=28, help="encoder quality, lower = bigger/better")
+        p.add_argument("--cq", type=int, default=32, help="encoder quality, lower = bigger/better")
         p.add_argument("--stabilize", type=float, default=4.0,
                        help="temporal smoothing against AI shimmer, 0 = off (smaller files when on)")
         p.add_argument("--batch", type=int, default=4, help="frames per GPU batch")
+        p.add_argument("--focus", type=float, default=0.8,
+                       help="keep out-of-focus backgrounds soft, 0 = off, 1 = strongest")
+        p.add_argument("--keep-edges", action="store_true",
+                       help="don't paint tape junk at the picture's edges black (SD captures)")
 
     p = sub.add_parser("plan", help="list low-quality files, worst first, into a CSV")
     p.add_argument("--max-height", type=int, default=479, help="include files this many lines or fewer")
@@ -753,11 +981,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("apply", help="swap restored files into the library (originals kept in the work folder)")
     p = sub.add_parser("undo", help="put the originals from an apply back")
     p.add_argument("undo")
+    p = sub.add_parser("ui", help="open the web page on this PC: browse, preview, queue and apply")
+    p.add_argument("--library", help="library folder (default: [upscale] library in config/station.toml)")
+    p.add_argument("--pi", help="station address, to rescan after applying (default: [upscale] station)")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--no-browser", action="store_true")
 
     a = ap.parse_args(argv)
     try:
         {"plan": cmd_plan, "preview": cmd_preview, "run": cmd_run, "status": cmd_status,
-         "apply": cmd_apply, "undo": cmd_undo}[a.cmd](a)
+         "apply": cmd_apply, "undo": cmd_undo, "ui": cmd_ui}[a.cmd](a)
     except RuntimeError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

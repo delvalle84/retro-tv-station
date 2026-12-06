@@ -198,25 +198,48 @@ To tidy messy file names, `python tools\library_cleanup.py plan <library-path>` 
 without changing anything. Review it, then run `apply rename-plan.csv`, which writes an undo file for
 `undo <file>`. The rules in that script were written for one particular library, so adjust them for yours.
 
-### Cleaning up low-quality video (PC with an NVIDIA GPU)
+### Cleaning up rough video (PC with an NVIDIA GPU)
 
-`tools/upscale.py` uses Real-ESRGAN on the GPU to remove compression blocks, noise and smear, sharpens
-the result and re-encodes it small (HEVC on NVENC). The set only shows about 480 lines, so files are
-restored at 4x and scaled back to clean square-pixel 480p, not blown up to HD. An RTX 3090 handles a
-320x240 file at roughly 4-5x real time.
+`tools/upscale.py` uses Real-ESRGAN on the GPU to remove compression blocks, tape noise and smear, sharpens the
+result, and re-encodes it as HEVC on the GPU, usually smaller than the original. The set shows about 480 lines,
+so files are restored at 4x and scaled back to clean 480p rather than blown up to HD. Interlaced TV and VHS
+recordings are found and deinterlaced automatically, and on standard-definition captures the torn lines at the
+bottom, caption data at the top and ragged black side bars are painted black (`--keep-edges` turns this off).
+The AI can't tell a deliberately out-of-focus background from damage and tends to paint it into hard-edged
+blobs; "Soft backgrounds" (`--focus`, 0-1) pulls those areas back to soft while keeping the cleanup.
+
+It runs on the PC, and the library can stay on the Pi: point it at the Pi's network share. In
+`config/station.toml`:
+
+```toml
+[upscale]
+work_dir = "D:/uhf13-upscale"      # restored files, the originals they replace, previews (a big drive)
+library = "//UHF13/uhf13"          # the Pi's share
+station = "http://uhf13.local"     # rescanned after a file is swapped in
+```
+
+Then open the Restore page, which runs on the PC at http://localhost:8765:
+
+```powershell
+python tools\upscale.py ui
+```
+
+Browse the library (rough files are flagged), preview 20 seconds of any file with a before/after slider, set
+cleanup, sharpness and file size or pick a preset, queue files or whole folders, and Start. The Auto preset
+(the default) chooses per file: Very rough for badly blocky tapes, Light touch for HD files that look fine,
+Recommended for the rest. Restored files wait in the work
+folder until you press Swap in; the original is kept, and Undo puts it back. A file that's on the air is left
+alone. Files that would change name (`.avi` becomes `.mkv`) wait for a station update that can follow the rename.
+
+Setup, once, in the Python environment you run it from (spandrel first: it pulls in a CPU-only torch that the
+second line replaces with the GPU build):
 
 ```powershell
 pip install spandrel numpy
 pip install --force-reinstall --no-deps torch torchvision --index-url https://download.pytorch.org/whl/cu130
-python tools\upscale.py plan                    # upscale-plan.csv: files under 480 lines, worst first
-python tools\upscale.py preview "E:\Show\ep.avi" # before/after clip and still to judge the settings
-python tools\upscale.py run upscale-plan.csv --hours 8
-python tools\upscale.py apply                   # swaps files in, keeps originals, relinks the database
 ```
 
-Set `[upscale] work_dir` in `config/station.toml` to a big drive outside the library. `apply` writes an
-undo file for `undo <file>`; `.avi` files become `.mkv` and keep their notes, tags and schedule.
-`--denoise`, `--sharpen` and `--cq` tune cleanup strength, sharpness and file size.
+The same steps work from the command line (`plan`, `preview`, `run`, `apply`, `undo`; see `--help`).
 
 ## Using Jellyfin (optional)
 
