@@ -1,6 +1,6 @@
 # Lets this PC log in to the Pi without a password (asks for the Pi password one last time).
-# Undo: on the Pi, delete the line ending "uhf13-station-pc" from ~/.ssh/authorized_keys.
-# Usage: .\add-pc-key.ps1 -Pi you@uhf13.local
+# Undo: on the Pi, delete the line ending "retrotv-station-pc" from ~/.ssh/authorized_keys.
+# Usage: .\add-pc-key.ps1 -Pi you@retrotv.local
 param([Parameter(Mandatory = $true)][string]$Pi)
 
 $pub = Join-Path $env:USERPROFILE ".ssh\id_ed25519.pub"

@@ -19,16 +19,20 @@
 #   --no-reboot                   don't restart at the end
 #   --uninstall                   stop the station and take it out of startup; your files are left alone
 #
-# What it touches outside /opt/uhf13: packages (mpv, ffmpeg, python3-venv, avahi-daemon, ntfs-3g), one systemd
-# service, /etc/uhf13.env, lines marked "uhf13" in /etc/fstab for the drives you choose, and boot options that hide
-# the text cursor. Files it edits are copied first, as *.before-uhf13.
+# What it touches outside /opt/retrotv: packages (mpv, ffmpeg, python3-venv, avahi-daemon, ntfs-3g), one systemd
+# service, /etc/retrotv.env, lines marked "retrotv" in /etc/fstab for the drives you choose, and boot options that hide
+# the text cursor. Files it edits are copied first, as *.before-retrotv. (Stations installed while it was called
+# uhf13 keep that name for all of these.)
 
 set -euo pipefail
 
 REPO=delvalle84/retro-tv-station
-ROOT="${UHF13_ROOT:-}"                       # tests install into a folder instead of the real system
-APP=$ROOT/opt/uhf13
-UNIT=$ROOT/etc/systemd/system/uhf13.service
+ROOT="${RETROTV_ROOT:-}"                     # tests install into a folder instead of the real system
+APPNAME=retrotv
+# A station installed under its earlier name keeps it: its folder, service, key file and drive lines.
+[ -d "$ROOT/opt/retrotv" ] || [ ! -d "$ROOT/opt/uhf13" ] || APPNAME=uhf13
+APP=$ROOT/opt/$APPNAME
+UNIT=$ROOT/etc/systemd/system/$APPNAME.service
 FSTAB=$ROOT/etc/fstab
 BOOT=$ROOT/boot/firmware
 [ -d "$BOOT" ] || BOOT=$ROOT/boot
@@ -48,7 +52,7 @@ ask() { # ask "question" default -> REPLY
 }
 yes_to() { ask "$1 [Y/n]" y; case "$REPLY" in [Nn]*) return 1 ;; esac; }
 
-backup() { [ ! -f "$1" ] || [ -f "$1.before-uhf13" ] || cp -p "$1" "$1.before-uhf13"; }
+backup() { [ ! -f "$1" ] || [ -f "$1.before-$APPNAME" ] || cp -p "$1" "$1.before-$APPNAME"; }
 
 as_owner() { if [ "$(id -un)" = "$OWNER" ]; then "$@"; else sudo -u "$OWNER" -H "$@"; fi; }
 
@@ -151,7 +155,7 @@ choose_drives() {
             line=$(setup_py "$SRC" fstab "$uuid" "$fstype" "$mount" "$(id -u "$OWNER")" "$(id -g "$OWNER")")
             backup "$FSTAB"
             mkdir -p "$ROOT$mount"
-            printf '# uhf13: %s\n%s\n' "$about" "$line" >> "$FSTAB"
+            printf '# %s: %s\n%s\n' "$APPNAME" "$about" "$line" >> "$FSTAB"
             systemctl daemon-reload
             if mount "$ROOT$mount"; then
                 note "Ready at $mount (read-only: the station never changes your files)"
@@ -166,7 +170,7 @@ choose_drives() {
 }
 
 place_files() {
-    step "Installing into /opt/uhf13"
+    step "Installing into /opt/$APPNAME"
     mkdir -p "$APP/config" "$APP/data" "$APP/media/commercials" "$APP/media/bumpers" "$APP/media/shorts"
     rm -rf "$APP/station.new"
     cp -r "$SRC/station" "$APP/station.new"
@@ -214,7 +218,7 @@ python_packages() {
 
 start_at_power_on() {
     step "Starting the station at power-on"
-    local env=$ROOT/etc/uhf13.env
+    local env=$ROOT/etc/$APPNAME.env
     if [ ! -f "$env" ]; then
         printf '# Optional: a Claude API key. Connecting an AI on the dashboard is easier.\nANTHROPIC_API_KEY=\n' > "$env"
     fi
@@ -234,9 +238,9 @@ Wants=network-online.target
 [Service]
 User=$OWNER
 SupplementaryGroups=video render audio
-WorkingDirectory=/opt/uhf13
-EnvironmentFile=-/etc/uhf13.env
-ExecStart=/opt/uhf13/.venv/bin/python -m station run
+WorkingDirectory=/opt/$APPNAME
+EnvironmentFile=-/etc/$APPNAME.env
+ExecStart=/opt/$APPNAME/.venv/bin/python -m station run
 Restart=always
 RestartSec=5
 # Lets the dashboard use port 80 without running as root.
@@ -246,7 +250,7 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
-    systemctl enable --quiet uhf13
+    systemctl enable --quiet "$APPNAME"
     [ -z "$NO_DESKTOP" ] || systemctl set-default --quiet multi-user.target
 }
 
@@ -284,7 +288,7 @@ finish() {
     elif [ -n "$NEED_REBOOT$NO_DESKTOP" ]; then
         note "Restart the Pi to finish:  sudo reboot"
     else
-        systemctl restart uhf13
+        systemctl restart "$APPNAME"
         note "The station is running."
     fi
 }
@@ -292,18 +296,18 @@ finish() {
 uninstall() {
     [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || die "Run this with sudo."
     yes_to "Stop the station and take it out of startup?" || exit 0
-    systemctl disable --now --quiet uhf13 2>/dev/null || true
+    systemctl disable --now --quiet "$APPNAME" 2>/dev/null || true
     rm -f "$UNIT"
     systemctl daemon-reload
-    if [ -f "$FSTAB" ] && grep -q '^# uhf13: ' "$FSTAB"; then
-        sed -i '/^# uhf13: /,+1d' "$FSTAB"
+    if [ -f "$FSTAB" ] && grep -q "^# $APPNAME: " "$FSTAB"; then
+        sed -i "/^# $APPNAME: /,+1d" "$FSTAB"
         note "Its drives won't be opened at startup any more."
     fi
     for f in cmdline.txt; do
         [ ! -f "$BOOT/$f" ] || sed -i -E '1 s/ (consoleblank=0|vt\.global_cursor_default=0|logo\.nologo)//g' "$BOOT/$f"
     done
-    note "Done. Your settings, library notes and schedule are still in /opt/uhf13, and the AI key file is /etc/uhf13.env."
-    note "To remove those too:  sudo rm -r /opt/uhf13 /etc/uhf13.env"
+    note "Done. Your settings, library notes and schedule are still in /opt/$APPNAME, and the AI key file is /etc/$APPNAME.env."
+    note "To remove those too:  sudo rm -r /opt/$APPNAME /etc/$APPNAME.env"
 }
 
 main() {

@@ -71,7 +71,7 @@ def config(output: str, port: int, folders: list[str]) -> str:
     paths = ", ".join(json.dumps(p) for p in [*folders, "media"])
     return f"""# The station's settings on this Raspberry Pi. Written by install.sh, which never changes it again.
 # The station's name, schedule rules and folders are easier to change on the dashboard's Settings page, and what's
-# set there comes first. Everything here: config/station.example.toml. After an edit: sudo systemctl restart uhf13
+# set there comes first. Everything here: config/station.example.toml. After an edit: sudo systemctl restart retrotv
 
 data_dir = "data"
 
@@ -81,7 +81,7 @@ channel = 13
 tagline = "Your signal from beyond"
 
 [library]
-# "media" is /opt/uhf13/media: put ads in media/commercials and station IDs in media/bumpers.
+# "media" is /opt/retrotv/media: put ads in media/commercials and station IDs in media/bumpers.
 paths = [{paths}]
 
 [schedule]

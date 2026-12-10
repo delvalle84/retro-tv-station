@@ -3,7 +3,7 @@
     python tools/upscale.py ui           # opens http://localhost:8765 in your browser
 
 It runs on the PC with the GPU and only listens on this PC. The library can be anywhere this PC can read,
-including the Pi's network share (set [upscale] library in config/station.toml, e.g. "//UHF13/uhf13").
+including the Pi's network share (set [upscale] library in config/station.toml, e.g. "//RETROTV/retrotv").
 After swapping a file in, it asks the station to rescan so the new file is picked up.
 
 Files that keep their name (.mp4, .mkv) can be swapped in from here. An .avi becomes .mkv, and the station
@@ -494,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
 def serve(work: Path, library: str | None, port: int, pi: str | None, open_browser: bool = True) -> None:
     cfg = U.station_config().get("upscale", {})
     library = library or cfg.get("library")
-    pi = pi or cfg.get("station") or "http://uhf13.local"
+    pi = pi or cfg.get("station") or "http://retrotv.local"
     work.mkdir(parents=True, exist_ok=True)
     Handler.app = App(work, library, pi)
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)

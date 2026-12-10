@@ -1,19 +1,19 @@
 #!/bin/bash
 # UHF 13 installer for Raspberry Pi OS Lite (64-bit) on a Raspberry Pi 4.
 #
-# Needs: the RETRO_TV library drive plugged into the Pi, with "UHF13 Setup/uhf13-bundle.tar.gz" on it
+# Needs: the RETRO_TV library drive plugged into the Pi, with "RetroTV Setup/retrotv-bundle.tar.gz" on it
 # (made on the PC by tools/make_pi_bundle.py), and an internet connection for the packages.
 #
 # Run once, from an SSH session, as your normal user:
-#     sudo bash "/mnt/retro/UHF13 Setup/uhf13-install.sh"      (if the drive is already mounted)
-#     sudo bash /boot/firmware/uhf13-install.sh                 (copy on the SD card)
+#     sudo bash "/mnt/retro/RetroTV Setup/retrotv-install.sh"      (if the drive is already mounted)
+#     sudo bash /boot/firmware/retrotv-install.sh                 (copy on the SD card)
 #
 # Safe to run again: it updates the program but keeps the station's database if one exists.
-# It backs up config.txt and cmdline.txt before touching them (*.before-uhf13).
+# It backs up config.txt and cmdline.txt before touching them (*.before-retrotv).
 
 set -euo pipefail
 
-APP=/opt/uhf13
+APP=/opt/retrotv
 LIB=/mnt/retro
 LABEL=RETRO_TV
 BOOT=/boot/firmware
@@ -46,16 +46,16 @@ fi
 echo "Library drive mounted ($FSTYPE): $(ls "$LIB" | wc -l) items at the top level"
 
 step "Unpacking the station into $APP"
-BUNDLE="$LIB/UHF13 Setup/uhf13-bundle.tar.gz"
+BUNDLE="$LIB/RetroTV Setup/retrotv-bundle.tar.gz"
 [ -f "$BUNDLE" ] || die "Can't find $BUNDLE. On the PC, run: python tools/make_pi_bundle.py E:/"
 TMP=$(mktemp -d)
 tar -xzf "$BUNDLE" -C "$TMP"
 if [ -f "$APP/data/station.db" ]; then
     echo "An installed station already exists: keeping its database and config."
-    rm -rf "$TMP/uhf13/data" "$TMP/uhf13/config/station.toml"
+    rm -rf "$TMP/retrotv/data" "$TMP/retrotv/config/station.toml"
 fi
 mkdir -p "$APP"
-cp -a "$TMP/uhf13/." "$APP/"
+cp -a "$TMP/retrotv/." "$APP/"
 rm -rf "$TMP"
 chown -R "$OWNER:" "$APP"
 
@@ -65,14 +65,14 @@ sudo -u "$OWNER" "$APP/.venv/bin/pip" install --quiet --upgrade pip
 sudo -u "$OWNER" "$APP/.venv/bin/pip" install --quiet -r "$APP/requirements.txt"
 
 step "Key file for the AI director"
-if [ ! -f /etc/uhf13.env ]; then
-    printf '# Paste your Anthropic API key after the = sign to turn on the AI director.\nANTHROPIC_API_KEY=\n' > /etc/uhf13.env
+if [ ! -f /etc/retrotv.env ]; then
+    printf '# Paste your Anthropic API key after the = sign to turn on the AI director.\nANTHROPIC_API_KEY=\n' > /etc/retrotv.env
 fi
-chmod 600 /etc/uhf13.env
-echo "Edit it later with:  sudo nano /etc/uhf13.env   (then: sudo systemctl restart uhf13)"
+chmod 600 /etc/retrotv.env
+echo "Edit it later with:  sudo nano /etc/retrotv.env   (then: sudo systemctl restart retrotv)"
 
 step "Starting the station automatically at power-on"
-cat > /etc/systemd/system/uhf13.service <<EOF
+cat > /etc/systemd/system/retrotv.service <<EOF
 [Unit]
 Description=UHF 13 television station
 After=network-online.target mnt-retro.mount
@@ -83,25 +83,25 @@ User=$OWNER
 Group=$OWNER
 SupplementaryGroups=video render audio
 WorkingDirectory=$APP
-EnvironmentFile=-/etc/uhf13.env
+EnvironmentFile=-/etc/retrotv.env
 ExecStart=$APP/.venv/bin/python -m station run
 Restart=always
 RestartSec=5
-# Lets the dashboard use port 80 (http://uhf13.local) without running as root.
+# Lets the dashboard use port 80 (http://retrotv.local) without running as root.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable uhf13
+systemctl enable retrotv
 
 step "Quiet boot for the TV"
 # The picture goes out over HDMI (to a monitor, or an HDMI-to-coax modulator for the CRT).
 # Composite is deliberately NOT enabled: on a Pi 4, turning on the 3.5 mm composite output
 # switches HDMI off. Here: no blinking cursor, no screen blanking, no boot logo.
 CMD="$BOOT/cmdline.txt"
-[ -f "$CMD.before-uhf13" ] || cp "$CMD" "$CMD.before-uhf13"
+[ -f "$CMD.before-retrotv" ] || cp "$CMD" "$CMD.before-retrotv"
 for p in consoleblank=0 vt.global_cursor_default=0 logo.nologo; do
     grep -qw -- "$p" "$CMD" || sed -i "1 s/\$/ $p/" "$CMD"
 done

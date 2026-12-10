@@ -30,7 +30,7 @@ usually **3 or 4**. The "13" in UHF 13 is only the station's name, and you can c
    straight to the TV.
 3. Choose the SD card. Check its size so you don't erase another drive.
 4. In the settings it offers, fill in:
-   - Hostname: `uhf13`
+   - Hostname: `retrotv`
    - A username and password. You'll need them in step 3.
    - Your Wi-Fi name and password
    - Your time zone. The schedule runs on the clock, so this matters.
@@ -49,7 +49,7 @@ usually **3 or 4**. The "13" in UHF 13 is only the station's name, and you can c
 On your computer, open Terminal (on Windows too) and connect, with the username you chose:
 
 ```
-ssh yourname@uhf13.local
+ssh yourname@retrotv.local
 ```
 
 Type `yes` the first time, then your password. Nothing shows while you type it. Then paste:
@@ -67,7 +67,7 @@ so the station can't change or delete your files.
 
 ## 4. Set it up from your phone
 
-Open **http://uhf13.local**. A short list takes you through it: your films, the station's name, the picture on your TV and, if you
+Open **http://retrotv.local**. A short list takes you through it: your films, the station's name, the picture on your TV and, if you
 like, commercials and an AI director. Only the films are needed, and everything on it is in **Settings** too.
 
 ![A new station's home page. Films are ticked off; naming the station, adjusting the picture, adding commercials and connecting an AI are left](images/setup-start.webp)
@@ -92,27 +92,27 @@ To get real breaks, add old commercials and station IDs. Put them in folders nam
 **Updates:** when there's a new version, a dot appears on Settings and an **Update now** button at the top of that page. The new
 version is tried against a copy of your data first. If it still doesn't start properly, the station goes back to the old one by
 itself. The station asks GitHub once a day and sends nothing about you; to stop that, add `[updates]` and `check = false`
-to `/opt/uhf13/config/station.toml`.
+to `/opt/retrotv/config/station.toml`.
 
 | To… | Run on the Pi |
 |---|---|
 | Add a USB drive, or fix a broken install | The same `curl …` line again. Your settings, library and schedule are kept |
 | Change how the TV is connected | The same line with ` -s -- --output crt` at the end (or `hdmi`, or `composite`) |
-| See what the station is doing | `journalctl -u uhf13 -f` (Ctrl+C to stop) |
-| Restart the station | `sudo systemctl restart uhf13` |
+| See what the station is doing | `journalctl -u retrotv -f` (Ctrl+C to stop) |
+| Restart the station | `sudo systemctl restart retrotv` |
 | Shut down before unplugging | `sudo poweroff`, then wait for the green light to stop |
-| Remove it | The same line with ` -s -- --uninstall` at the end. Your files stay until you delete `/opt/uhf13` |
+| Remove it | The same line with ` -s -- --uninstall` at the end. Your files stay until you delete `/opt/retrotv` |
 
 **Backup:** **Settings > System** has **Download backup**, one small file with your blocks, collections, schedule and settings. Keep a copy off the Pi,
 because SD cards do fail. On a new card, install the station again, connect the drive and use **Restore** there. It finds your library folder
-even if the drive has another name now. Video files aren't included, so copy anything you put in `/opt/uhf13/media` yourself, and
+even if the drive has another name now. Video files aren't included, so copy anything you put in `/opt/retrotv/media` yourself, and
 paste your AI and Jellyfin keys in again. The station also keeps a copy a day for a week, for undoing a mistake.
 
-The version before the current one is kept in `/opt/uhf13/station.previous`.
+The version before the current one is kept in `/opt/retrotv/station.previous`.
 
 ## If something's off
 
-- **`uhf13.local` not found:** use the Pi's IP address, from your router's device list.
+- **`retrotv.local` not found:** use the Pi's IP address, from your router's device list.
 - **No picture on an old TV:** is it on the converter's channel (3 or 4)? Is the HDMI cable in the port next to the power
   socket? Turn the converter and TV on first, then restart the Pi.
 - **No picture at all, and composite was chosen by mistake:** HDMI is now off. Connect with `ssh` and run the install line with
@@ -121,7 +121,7 @@ The version before the current one is kept in `/opt/uhf13/station.previous`.
   With composite, the red and white plugs carry it.
 - **The edges of the picture are cut off:** normal on a tube TV. Adjust the screen edge margin in Settings.
 - **PAL TV, with a converter:** the station sends 720×480 at 60 Hz when the converter accepts it. If your TV needs 50 Hz, add
-  `extra_args = ["--drm-mode=720x576@50"]` under `[playout]` in `/opt/uhf13/config/station.toml` and restart the station.
+  `extra_args = ["--drm-mode=720x576@50"]` under `[playout]` in `/opt/retrotv/config/station.toml` and restart the station.
 - **PAL TV, with composite:** add ` vc4.tv_norm=PAL` to the end of the single line in `/boot/firmware/cmdline.txt` and restart the Pi.
 - **Video plays slowly or jumps:** a Pi 4 can't play every file. Very large 4K files and some HEVC and AV1 ones are too much for
   it. H.264 up to 1080p is fine.

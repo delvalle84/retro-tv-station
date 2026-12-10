@@ -49,7 +49,7 @@ WHITE_LIMIT_TEMPLATE = Path(__file__).with_name("white_limit.glsl")
 def _white_limit_shader(percent: int) -> str:
     """Write white_limit.glsl with the level filled in (mpv's gpu output can't take shader
     parameters) and return its path. One file per level, so a change is always a new path to mpv."""
-    path = Path(tempfile.gettempdir()) / f"uhf13-white-limit-{percent}.glsl"
+    path = Path(tempfile.gettempdir()) / f"retrotv-white-limit-{percent}.glsl"
     path.write_text(WHITE_LIMIT_TEMPLATE.read_text().replace("WHITE_LEVEL", f"{percent / 100:.2f}"))
     return str(path)
 

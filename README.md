@@ -7,7 +7,7 @@ black-and-white CRT over coax. It builds a clock-based schedule from a media lib
 whatever is "on" right now: tune in at 8:45 to an 8:00 movie and you join 45 minutes in, with
 commercials, station IDs and short subjects filling the breaks the way local TV once did.
 
-A web dashboard (at `http://uhf13.local` on the home network) shows what's on air, the program
+A web dashboard (at `http://retrotv.local` on the home network) shows what's on air, the program
 guide and the library, and lets you program the station by hand or by asking an AI programming
 director in plain English.
 
@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/in
 It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own composite jack, or a modern TV straight from HDMI.
 (Pi 5 and composite haven't been tried on real hardware yet.)
 
-**2. Open `http://uhf13.local`** on your phone or computer. The station goes on the air by itself once it finds films, and a short list
+**2. Open `http://retrotv.local`** on your phone or computer. The station goes on the air by itself once it finds films, and a short list
 covers the rest.
 
 ![A new station's home page. Films are ticked off; naming the station, adjusting the picture, adding commercials and connecting an AI are left](docs/images/setup-start.webp)
@@ -213,9 +213,9 @@ It runs on the PC, and the library can stay on the Pi: point it at the Pi's netw
 
 ```toml
 [upscale]
-work_dir = "D:/uhf13-upscale"      # restored files, the originals they replace, previews (a big drive)
-library = "//UHF13/uhf13"          # the Pi's share
-station = "http://uhf13.local"     # rescanned after a file is swapped in
+work_dir = "D:/retrotv-upscale"    # restored files, the originals they replace, previews (a big drive)
+library = "//RETROTV/retrotv"      # the Pi's share
+station = "http://retrotv.local"   # rescanned after a file is swapped in
 ```
 
 Then open the Restore page, which runs on the PC at http://localhost:8765:
@@ -284,7 +284,7 @@ API use is billed by the service for what you use. A Claude or ChatGPT subscript
 
 The key is kept in `data/ai.json`, readable only by the station's user, and is never sent back to a browser. Anyone who can
 open the dashboard can use the director with it, so set a spending limit at the service. You can also leave the key in the
-`ANTHROPIC_API_KEY` environment variable (`/etc/uhf13.env` on the Pi); a choice made on the dashboard comes first.
+`ANTHROPIC_API_KEY` environment variable (`/etc/retrotv.env` on the Pi); a choice made on the dashboard comes first.
 
 Each director request typically costs a few cents; the Director page shows tokens per conversation.
 

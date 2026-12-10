@@ -1,10 +1,10 @@
 """Preview what the program-notes writer would send to Claude (no API call, nothing billed).
 
-    python3 tools/write_media_info.py /opt/uhf13/data/station.db --sample 20
+    python3 tools/write_media_info.py /opt/retrotv/data/station.db --sample 20
 
 The real runs happen inside the station, which holds the API key:
-    curl -X POST http://uhf13.local/api/director/info -H 'Content-Type: application/json' -d '{"sample": 20}'
-    curl http://uhf13.local/api/director/info        # progress, the notes written, and the cost
+    curl -X POST http://retrotv.local/api/director/info -H 'Content-Type: application/json' -d '{"sample": 20}'
+    curl http://retrotv.local/api/director/info        # progress, the notes written, and the cost
 """
 
 from __future__ import annotations

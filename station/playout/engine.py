@@ -91,7 +91,7 @@ class PlayoutEngine:
 
         self._frame_lock = threading.Lock()
         self._frame: tuple[float, int] | None = None    # (monotonic time grabbed, entry id)
-        self.frame_path = _frame_dir() / "uhf13-live-frame.jpg"
+        self.frame_path = _frame_dir() / "retrotv-live-frame.jpg"
 
         self.mode = "starting"  # starting | on_air | slate | off_air (signed off for the night) | recovering | offline
         self.started_at = time.time()

@@ -1,6 +1,6 @@
 """Package the station for the Raspberry Pi.
 
-    python tools/make_pi_bundle.py E:/      # writes "E:/UHF13 Setup/uhf13-bundle.tar.gz" + uhf13-install.sh
+    python tools/make_pi_bundle.py E:/      # writes "E:/RetroTV Setup/retrotv-bundle.tar.gz" + retrotv-install.sh
 
 Run it right before you unplug the library drive from this PC and move it to the Pi. The bundle
 carries the program, the station's own media (test card, station ID, ads) and a snapshot of the
@@ -8,7 +8,7 @@ database with every file path rewritten for the Pi, so nothing is lost: hidden i
 collections, blocks, series settings and air history all come along.
 
     E:\\...                 ->  /mnt/retro/...        (the library drive, mounted on the Pi)
-    <this project>\\...      ->  /opt/uhf13/...        (where the installer puts the program)
+    <this project>\\...      ->  /opt/retrotv/...        (where the installer puts the program)
 
 The PC's own copy is untouched. config/station.toml in the bundle is a Pi version of this PC's
 config: same station name, channel and schedule rules; Pi paths, composite video and port 80.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 LIB_MOUNT = "/mnt/retro"
-APP_DIR = "/opt/uhf13"
+APP_DIR = "/opt/retrotv"
 SKIP_DIRS = {".venv", "node_modules", "data", "__pycache__", ".git", ".pytest_cache"}
 SKIP_TOP_FILES = {".csv"}  # rename plans/undo files describe Windows paths; they stay on the PC
 
@@ -75,7 +75,7 @@ standby_image = "media/standby.png"
 
 [web]
 host = "0.0.0.0"
-port = 80                         # so the address is just http://uhf13.local
+port = 80                         # so the address is just http://retrotv.local
 """
 
 
@@ -116,7 +116,7 @@ def main(argv: list[str]) -> int:
     lib_root = os.path.normpath(str(drive))  # "E:/" -> "E:\\", matching how the scanner stored it
     if not lib_root.endswith("\\"):
         lib_root += "\\"
-    out_dir = drive / "UHF13 Setup"
+    out_dir = drive / "RetroTV Setup"
     out_dir.mkdir(exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -127,7 +127,7 @@ def main(argv: list[str]) -> int:
             print("  (these point outside the library drive and the project; they will show as missing)")
         pc = tomllib.loads((PROJECT / "config" / "station.toml").read_text(encoding="utf-8-sig"))
 
-        bundle = out_dir / "uhf13-bundle.tar.gz"
+        bundle = out_dir / "retrotv-bundle.tar.gz"
         partial = bundle.with_suffix(".partial")
         count = 0
         with tarfile.open(partial, "w:gz") as tar:
@@ -139,24 +139,24 @@ def main(argv: list[str]) -> int:
                     continue
                 if rel.as_posix() == "config/station.toml":
                     continue  # replaced by the Pi version below
-                info = tar.gettarinfo(str(path), arcname="uhf13/" + rel.as_posix())
+                info = tar.gettarinfo(str(path), arcname="retrotv/" + rel.as_posix())
                 info.mode = 0o755 if path.suffix == ".sh" else 0o644
                 info.uid = info.gid = 0
                 info.uname = info.gname = ""
                 with path.open("rb") as f:
                     tar.addfile(info, f)
                 count += 1
-            for arc, data in (("uhf13/config/station.toml", pi_config(pc).encode()),
-                              ("uhf13/data/station.db", db.read_bytes())):
+            for arc, data in (("retrotv/config/station.toml", pi_config(pc).encode()),
+                              ("retrotv/data/station.db", db.read_bytes())):
                 info = tarfile.TarInfo(arc)
                 info.size, info.mode, info.mtime = len(data), 0o644, int(time.time())
                 tar.addfile(info, io.BytesIO(data))
                 count += 1
         partial.replace(bundle)
 
-    shutil.copyfile(PROJECT / "deploy" / "pi" / "install-from-bundle.sh", out_dir / "uhf13-install.sh")
+    shutil.copyfile(PROJECT / "deploy" / "pi" / "install-from-bundle.sh", out_dir / "retrotv-install.sh")
     print(f"bundle: {count} files, {bundle.stat().st_size / 1e6:.0f} MB -> {bundle}")
-    print(f"installer: {out_dir / 'uhf13-install.sh'}")
+    print(f"installer: {out_dir / 'retrotv-install.sh'}")
     return 0
 
 
