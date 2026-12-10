@@ -30,7 +30,8 @@ usually **3 or 4**. The "13" in UHF 13 is only the station's name, and you can c
    straight to the TV.
 3. Choose the SD card. Check its size so you don't erase another drive.
 4. In the settings it offers, fill in:
-   - Hostname: `retrotv`
+   - Hostname: `retrotv`, or a name of your own, such as your station's call sign. It becomes the Pi's address: name it
+     `wkrp` and the dashboard is at `http://wkrp.local`. Then use your name wherever this guide says `retrotv`.
    - A username and password. You'll need them in step 3.
    - Your Wi-Fi name and password
    - Your time zone. The schedule runs on the clock, so this matters.
