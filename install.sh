@@ -1,5 +1,5 @@
 #!/bin/bash
-# UHF 13 installer for a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit).
+# UHF 13 installer for a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit). A Zero 2 W works too, as an experiment.
 #
 #   curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/install.sh | sudo bash
 #
@@ -63,10 +63,12 @@ check_machine() {
     OWNER=${SUDO_USER:-$(id -un)}
     [ "$OWNER" != root ] || die "Run it as your normal user with sudo, not as root: the station runs as that user."
     local model
+    ZERO2=
     model=$(tr -d '\0' < "$ROOT/proc/device-tree/model" 2>/dev/null || true)
     case "$model" in
         "Raspberry Pi 4"* | "Raspberry Pi 5"* | "Raspberry Pi Compute Module 4"* | "Raspberry Pi Compute Module 5"*) ;;
-        "Raspberry Pi"*) die "This is a $model. The station needs a Raspberry Pi 4 or 5." ;;
+        "Raspberry Pi Zero 2"*) ZERO2=1 ;;
+        "Raspberry Pi"*) die "This is a $model. The station needs a Raspberry Pi 4 or 5, or a Zero 2 W as an experiment." ;;
         *) die "This doesn't look like a Raspberry Pi. On a PC, see the README for running it there." ;;
     esac
     PI5=
@@ -74,6 +76,10 @@ check_machine() {
     [ "$(dpkg --print-architecture)" = arm64 ] || die "This is the 32-bit Raspberry Pi OS. The station needs the 64-bit one."
     python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
         die "This Raspberry Pi OS is too old. It needs the version from 2023 (Bookworm) or newer."
+    if [ -n "$ZERO2" ]; then
+        [ -n "$FROM" ] || die "The Zero 2 version isn't on GitHub. Run this with --from and the file it came in."
+        note "The Zero 2 W is experimental. Use H.264 files, 480p if you can: most HEVC, AV1 and 4K is too much for it."
+    fi
     note "$model, $(. "$ROOT/etc/os-release" && echo "$PRETTY_NAME")"
     if [ "$(systemctl get-default 2>/dev/null)" = graphical.target ]; then
         note "This Pi starts to a desktop, and the station needs the screen to itself."
@@ -92,7 +98,11 @@ choose_output() {
         echo "How is the TV connected?"
         echo "  1  Old TV, with a converter box:   Pi's HDMI port > converter > coax or yellow cable > TV"
         echo "  2  Modern TV or monitor:           Pi's HDMI port > TV"
-        [ -n "$PI5" ] || echo "  3  Old TV, without a converter:    Pi's 3.5 mm jack > yellow, red and white cable > TV (turns HDMI off)"
+        if [ -n "$ZERO2" ]; then
+            echo "  3  Old TV, without a converter:    wires soldered to the Pi's TV pads (turns HDMI off; sound needs a USB adapter)"
+        else
+            [ -n "$PI5" ] || echo "  3  Old TV, without a converter:    Pi's 3.5 mm jack > yellow, red and white cable > TV (turns HDMI off)"
+        fi
         while :; do
             ask "1, 2$([ -n "$PI5" ] || echo " or 3")? [1]" 1
             case "$REPLY" in

@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from station import db
+from station.playout import screen
 
 log = logging.getLogger(__name__)
 
@@ -35,9 +36,14 @@ def _nice() -> list[str]:
     return ["nice", "-n", "19"] if sys.platform != "win32" and shutil.which("nice") else []
 
 
+def _threads() -> list[str]:
+    """FFmpeg keeps frames in memory for every thread it decodes with, and a Zero 2 has little to spare."""
+    return ["-threads", "1"] if screen.is_light() else []
+
+
 def read_frame(source: str, at: float, ffmpeg: str = "ffmpeg") -> bytes | None:
     """The luma plane of the first keyframe at or after `at` seconds, W x H bytes, or None."""
-    cmd = _nice() + [ffmpeg, "-hide_banner", "-loglevel", "error", "-skip_frame", "nokey",
+    cmd = _nice() + [ffmpeg, "-hide_banner", "-loglevel", "error", "-skip_frame", "nokey", *_threads(),
                      "-ss", f"{at:.1f}", "-i", source, "-map", "0:v:0", "-frames:v", "1",
                      "-vf", f"scale={W}:{H}:flags=fast_bilinear,format=yuv420p,extractplanes=y",
                      "-f", "rawvideo", "-pix_fmt", "gray", "-"]

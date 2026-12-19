@@ -27,7 +27,7 @@ from pathlib import Path
 
 from station.config import PlayoutConfig
 from station.playout import screen
-from station.playout.picture import LEVELLERS
+from station.playout.picture import LEVELLERS, light_properties
 from station.playout.player import Player, PlayerDied, PlayerUnavailable
 from station.playout.titlecard import FONT_DIR
 
@@ -58,6 +58,7 @@ class MpvPlayer(Player):
     name = "mpv"
 
     _unknown: frozenset = frozenset()      # properties this mpv turned out not to have, such as video-crop before 0.36
+    _light = False                         # a Zero 2: no shader or sharpening (see screen.is_light)
     _own_subtitle: object = False          # the program's own subtitle track, while a sample is in its place
 
     def __init__(self, cfg: PlayoutConfig, title: str, log_dir: Path):
@@ -74,6 +75,7 @@ class MpvPlayer(Player):
         self._last_file_error: str | None = None
         self._white_limit = 100   # what the running mpv has loaded; a fresh mpv has no shader
         self._leveller = 0        # likewise: a fresh mpv has no audio filter
+        self._light = bool(cfg.output) and screen.is_light()
 
     # ---- lifecycle ----------------------------------------------------------------------------
 
@@ -230,7 +232,7 @@ class MpvPlayer(Player):
     # ---- Player interface ---------------------------------------------------------------------
 
     def apply_picture(self, properties: dict) -> None:
-        properties = dict(properties)
+        properties = light_properties(properties) if self._light else dict(properties)
         white = properties.pop("white_limit", 100)
         if white != self._white_limit:
             # Loading a shader makes mpv rebuild its render pipeline (a brief hitch), so only on change.

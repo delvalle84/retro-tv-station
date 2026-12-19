@@ -163,6 +163,31 @@ class WhiteLimitTest(unittest.TestCase):
         self.assertEqual([a for a in sent if a[1] == "glsl-shaders"][-1][2], [])   # 100% = shader removed
 
 
+class LightPictureTest(unittest.TestCase):
+    def test_no_shader_and_no_sharpening(self):
+        from station.playout import mpv
+        player = mpv.MpvPlayer.__new__(mpv.MpvPlayer)
+        player._white_limit, player._leveller, player._light = 100, 0, True
+        sent = []
+        player.command = lambda *args: sent.append(args) or {"error": "success"}
+        player.apply_picture(picture.mpv_properties(picture.DEFAULTS | {"white_limit": 85, "sharpen": 1}))
+        self.assertFalse([a for a in sent if a[1] == "glsl-shaders"])
+        self.assertIn(("set_property", "sharpen", 0.0), sent)
+        self.assertIn(("set_property", "contrast", -15), sent)
+
+    def test_white_never_passes_the_limit(self):
+        for white in (70, 85, 99):
+            for contrast in (-30, 0, 45):
+                for brightness in (-15, 0, 15):
+                    for gamma in (-20, 0, 20):
+                        p = picture.light_properties({"white_limit": white, "contrast": contrast, "brightness": brightness, "gamma": gamma})
+                        top = max(0, 1 + p["contrast"] / 100 + brightness / 100) ** (1 / 8 ** (gamma / 100))
+                        self.assertLessEqual(top, white / 100 + 1e-9)
+
+    def test_no_limit_leaves_contrast_alone(self):
+        self.assertEqual(picture.light_properties({"white_limit": 100, "contrast": 12, "brightness": 0, "gamma": 0})["contrast"], 12)
+
+
 class AutoAdjustTest(unittest.TestCase):
     def test_washed_out_dim_picture_is_stretched_and_lifted(self):
         a = picture.auto_adjust(40, 170, 70, 480)
