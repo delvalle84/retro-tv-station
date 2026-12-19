@@ -331,6 +331,15 @@ const qs = (params: Record<string, string | number | null | undefined>) => {
   return s ? `?${s}` : "";
 };
 
+export type TidyRename = { id: number; folder: string; old: string; new: string; year_found: boolean; no_year: boolean };
+
+export type ScanResult = {
+  summary: string;
+  counts?: { added: number; updated: number; unchanged: number; missing: number; failed: number; unreachable: string[] };
+  scheduled: number;
+  errors: string[];
+};
+
 export const api = {
   status: () => request<Status>("GET", "/api/status"),
   guide: (start: number, hours: number) => request<Guide>("GET", `/api/guide${qs({ start, hours })}`),
@@ -355,8 +364,11 @@ export const api = {
   setJellyfinLibraries: (ids: string[]) => request<{ state: JellyfinState; summary: string }>("PUT", "/api/jellyfin/libraries", { ids }),
   saveSettings: (change: SettingsChange) => request<StationSettings>("PUT", "/api/settings", change),
 
-  scan: () => request<{ summary: string; scheduled: number; errors: string[] }>("POST", "/api/library/scan"),
+  scan: () => request<ScanResult>("POST", "/api/library/scan"),
   regenerate: () => request<{ scheduled: number }>("POST", "/api/schedule/regenerate"),
+  tidyPlan: () => request<{ renames: TidyRename[]; looked_up: boolean }>("POST", "/api/library/tidy/plan"),
+  tidyApply: (renames: { id: number; new: string }[]) =>
+    request<{ renamed: { id: number; name: string }[]; skipped: string[]; undo_file: string | null }>("POST", "/api/library/tidy/apply", { renames }),
   restartPlayer: () => request<{ ok: true }>("POST", "/api/playout/restart"),
   picture: () => request<PictureState>("GET", "/api/picture"),
   setProgramFill: (fill: number | null) => request<PictureState>("PUT", "/api/picture/program", { fill }),

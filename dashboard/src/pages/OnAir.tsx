@@ -5,6 +5,7 @@ import type { Entry } from "../api";
 import { api } from "../api";
 import { dayHm, dayName, dur, episodeLabel, hm, hms, hmsClock, KIND_LABEL, stationDate } from "../format";
 import { useStation, useTick } from "../station";
+import { scanWords } from "./Settings";
 import { Panel, Thumb } from "../ui";
 
 export function OnAir() {
@@ -180,14 +181,14 @@ export function StationStatus() {
         <div className="fault">LAST FAULT {hm(err.ts, tz)} — {err.msg}</div>
       )}
       <div className="controls">
-        <button type="button" onClick={() => act("Library scan", api.scan, (r) => r.summary)}>
+        <button type="button" onClick={() => act("Library scan", api.scan, (r) => scanWords(r).text)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5" /></svg>Rescan library
         </button>
         <button type="button" onClick={() => confirm("Rebuild every program after the one on air now? Manual overrides are kept.")
-          && act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)}>
+          && act("Schedule rebuilt", api.regenerate, (r) => `${r.scheduled.toLocaleString()} programs lined up`)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" /></svg>Rebuild schedule
         </button>
-        <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>
+        <button type="button" onClick={() => act("Player restarted. The picture comes back in a few seconds", api.restartPlayer)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>Restart player
         </button>
       </div>

@@ -9,7 +9,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING, Callable
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Callable, Iterator
 
 from station import db
 from station.config import Config
@@ -45,6 +46,16 @@ class LibraryScan:
 
     def state(self) -> dict:
         return {"running": self.running, "read": self.read, "error": self.error, "finished": self.finished}
+
+    @contextmanager
+    def paused(self) -> Iterator[None]:
+        """Keep scans out while files are renamed, so none is seen as gone. Raises ScanBusy if one is running."""
+        if not self._busy.acquire(blocking=False):
+            raise ScanBusy("The station is looking for new files. Try again in a moment.")
+        try:
+            yield
+        finally:
+            self._busy.release()
 
     def start(self) -> None:
         """Scan in the background. Raises ScanBusy if one is running."""
@@ -113,4 +124,6 @@ class LibraryScan:
                 added = generator.rebuild()
             else:
                 added = generator.replace_stand_by() or generator.ensure_horizon()
-        return {"summary": summary, "scheduled": added, "errors": errors, "writing_notes_for": self.on_added(report.added) if report.added else None}
+        counts = {"added": report.added, "updated": report.updated, "unchanged": report.unchanged,
+                  "missing": report.marked_missing, "failed": report.failed, "unreachable": report.roots_missing}
+        return {"summary": summary, "counts": counts, "scheduled": added, "errors": errors, "writing_notes_for": self.on_added(report.added) if report.added else None}

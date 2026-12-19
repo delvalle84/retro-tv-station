@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type Picture, type PictureState } from "../api";
+import { api, type Picture, type PictureState, type ScanResult, type TidyRename } from "../api";
 import { useStation } from "../station";
 import { getPhosphor, PHOSPHORS, setPhosphor, type Phosphor } from "../phosphor";
 import { Panel, Segmented } from "../ui";
@@ -205,9 +205,150 @@ function useTab(): Tab {
   return tab;
 }
 
+const n = (x: number) => x.toLocaleString();
+const files = (x: number) => `${n(x)} file${x === 1 ? "" : "s"}`;
+
+/** A scan's result in plain words: what changed first, then what went wrong. */
+export function scanWords(r: ScanResult): { text: string; tone: "ok" | "warn" } {
+  const c = r.counts;
+  if (!c) return { text: r.summary, tone: "ok" };
+  const total = c.added + c.updated + c.unchanged;
+  const said: string[] = [];
+  if (c.added) said.push(`Found ${n(c.added)} new file${c.added === 1 ? "" : "s"}, now in the Library${r.scheduled ? " and on the schedule" : ""}.`);
+  if (c.updated) said.push(`${files(c.updated)} had changed and ${c.updated === 1 ? "was" : "were"} read again.`);
+  if (!c.added && !c.updated) said.push(`Checked all ${files(total)}. Nothing new since the last look.`);
+  const warn: string[] = [];
+  if (c.unreachable.length) warn.push(`Couldn't reach ${c.unreachable.join(", ")}. Is the drive plugged in?`);
+  if (c.missing) warn.push(`${files(c.missing)} went missing and won't be scheduled.`);
+  if (c.failed) warn.push(`${files(c.failed)} couldn't be read.`);
+  return { text: [...said, ...warn].join(" "), tone: warn.length ? "warn" : "ok" };
+}
+
+type Job = "scan" | "rebuild" | "restart" | "tidy";
+const WORKING: Record<Job, string> = {
+  tidy: "Looking for new files, then at their names. Years are looked up on Wikipedia, which can take a minute\u2026",
+  scan: "Looking for new files\u2026", rebuild: "Rebuilding the schedule\u2026", restart: "Restarting the player\u2026" };
+
+type Plan = (TidyRename & { pick: boolean; name: string })[];
+
+function StationActions({ onPlan }: { onPlan: (plan: Plan) => void }) {
+  const { refresh } = useStation();
+  const [busy, setBusy] = useState<Job | null>(null);
+  const [result, setResult] = useState<{ text: string; tone: "ok" | "warn" | "error" } | null>(null);
+
+  const run = async (job: Job, fn: () => Promise<{ text: string; tone: "ok" | "warn" }>) => {
+    setBusy(job);
+    setResult(null);
+    try {
+      setResult(await fn());
+      refresh();
+    } catch (e) {
+      setResult({ text: (e as Error).message, tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Panel title="Station actions">
+      <div className="controls">
+        <button type="button" disabled={busy !== null} onClick={() => run("scan", async () => scanWords(await api.scan()))}>
+          {busy === "scan" ? "Scanning\u2026" : "Rescan library"}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => confirm("Rebuild every program after the one on air now? Manual overrides are kept.")
+          && run("rebuild", async () => {
+            const r = await api.regenerate();
+            return { text: `Schedule rebuilt: ${n(r.scheduled)} program${r.scheduled === 1 ? "" : "s"} lined up after the one on air.`, tone: "ok" };
+          })}>
+          {busy === "rebuild" ? "Rebuilding\u2026" : "Rebuild schedule"}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => run("restart", async () => {
+          await api.restartPlayer();
+          return { text: "Player restarted. The picture comes back in a few seconds.", tone: "ok" };
+        })}>
+          {busy === "restart" ? "Restarting\u2026" : "Restart player"}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => run("tidy", async () => {
+          const r = await api.tidyPlan();
+          onPlan(r.renames.map((x) => ({ ...x, pick: true, name: x.new })));
+          return r.renames.length
+            ? { text: `${files(r.renames.length)} could have tidier names. Check them below.`, tone: "ok" }
+            : { text: "Every film already has a tidy name.", tone: "ok" };
+        })}>
+          {busy === "tidy" ? "Looking\u2026" : "Tidy file names"}
+        </button>
+      </div>
+      <p className={`action-result ${result?.tone ?? ""}`} role="status" aria-live="polite">
+        {busy ? WORKING[busy] : result?.text ?? "Rescan after adding files to the drive. Tidy renames messy film files to Title (Year). Rebuild after changing blocks. Restart if the picture freezes."}
+      </p>
+    </Panel>
+  );
+}
+
+function TidyPanel({ plan, setPlan }: { plan: Plan; setPlan: (p: Plan | null) => void }) {
+  const { refresh } = useStation();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ text: string; skipped: string[]; tone: "ok" | "warn" | "error" } | null>(null);
+  const picked = plan.filter((r) => r.pick && r.name.trim());
+  const change = (i: number, edit: Partial<Plan[number]>) => setPlan(plan.map((r, j) => (j === i ? { ...r, ...edit } : r)));
+
+  const rename = async () => {
+    setBusy(true);
+    try {
+      const r = await api.tidyApply(picked.map((x) => ({ id: x.id, new: x.name.trim() })));
+      setDone({ text: r.renamed.length ? `Renamed ${files(r.renamed.length)}.` : "Nothing was renamed.", skipped: r.skipped, tone: r.skipped.length ? "warn" : "ok" });
+      const renamed = new Set(r.renamed.map((x) => x.id));
+      setPlan(plan.filter((x) => !renamed.has(x.id)));
+      refresh();
+    } catch (e) {
+      setDone({ text: (e as Error).message, skipped: [], tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Tidy file names">
+      {done && (
+        <div className={`action-result tidy-done ${done.tone}`} role="status">
+          {done.text}
+          {done.skipped.length > 0 && <ul>{done.skipped.map((s) => <li key={s}>{s}</li>)}</ul>}
+        </div>
+      )}
+      {plan.length > 0 && <>
+        <p className="tidy-intro">
+          Untick any you'd rather keep, or fix a name before renaming. Files stay in their folders, subtitles follow
+          their film, and each film keeps its place in the schedule.
+        </p>
+        <ul className="tidy-list">
+          {plan.map((r, i) => (
+            <li key={r.id} className={r.pick ? "" : "off"}>
+              <input type="checkbox" checked={r.pick} aria-label={`Rename ${r.old}`} onChange={(e) => change(i, { pick: e.target.checked })} />
+              <div>
+                <div className="tidy-old" title={`${r.folder}/${r.old}`}>{r.old}</div>
+                <input type="text" value={r.name} disabled={!r.pick} aria-label={`New name for ${r.old}`} onChange={(e) => change(i, { name: e.target.value })} />
+                {r.year_found && <small>Year from Wikipedia</small>}
+                {r.no_year && <small className="tidy-warn">No year found. Add it in brackets if you know it</small>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </>}
+      <div className="controls">
+        {plan.length > 0 && (
+          <button type="button" className="primary" disabled={busy || !picked.length} onClick={rename}>
+            {busy ? "Renaming\u2026" : `Rename ${files(picked.length)}`}
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => setPlan(null)}>{plan.length ? "Cancel" : "Close"}</button>
+      </div>
+    </Panel>
+  );
+}
+
 export function SettingsPage() {
-  const { act } = useStation();
   const tab = useTab();
+  const [tidy, setTidy] = useState<Plan | null>(null);
   // Every tab stays loaded, so an unsaved change or a "rebuild now" reminder is still there after a look at another.
   const page = (id: Tab, children: ReactNode) => <div className="settings-tab" hidden={tab !== id}>{children}</div>;
 
@@ -223,16 +364,10 @@ export function SettingsPage() {
       {page("station", <StationSettingsPanels />)}
       {page("system", <>
         <div className="settings-grid">
-          <Panel title="Station actions">
-            <div className="controls">
-              <button type="button" onClick={() => act("Library scan", api.scan, (r) => r.summary)}>Rescan library</button>
-              <button type="button" onClick={() => confirm("Rebuild every program after the one on air now? Manual overrides are kept.")
-                && act("Schedule rebuild", api.regenerate, (r) => `${r.scheduled} entries`)}>Rebuild schedule</button>
-              <button type="button" onClick={() => act("Player restart", api.restartPlayer)}>Restart player</button>
-            </div>
-          </Panel>
+          <StationActions onPlan={setTidy} />
           <BackupPanel />
         </div>
+        {tidy && <TidyPanel plan={tidy} setPlan={setTidy} />}
         <SystemInfo />
         {/* Phosphor is a dark-screen setting; the /board look keeps its own orange. */}
         {document.documentElement.dataset.theme !== "board" && <DisplayPanel />}

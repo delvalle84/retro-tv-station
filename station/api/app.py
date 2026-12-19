@@ -23,7 +23,9 @@ from station.library import jellyfin as jf
 from station.library.levels import LOCAL
 from station.library.probe import ProbeToolMissing
 from station.library.scan_job import LibraryScan, ScanBusy
+from station.library import tidy
 from station.library.wiki import CastFinder
+from station.library.wiki import fetch as wiki_fetch
 from station.playout import picture
 from station.playout.engine import PlayoutEngine
 from station.scheduling import timeline
@@ -116,6 +118,37 @@ def create_app(cfg: Config, engine: PlayoutEngine | None = None, director: Direc
             raise HTTPException(status_code=409, detail=str(e))
         except ProbeToolMissing as e:
             raise HTTPException(status_code=500, detail=str(e))
+
+    @app.post("/api/library/tidy/plan")
+    def tidy_plan():
+        """Look for new files, then suggest tidier names for films. Changes nothing on the drive."""
+        try:
+            library_scan.run()
+        except ScanBusy:
+            pass                         # one is running: suggest from what's known
+        except ProbeToolMissing as e:
+            raise HTTPException(status_code=500, detail=str(e))
+        titles = tidy.Titles(cfg.data_dir / "tidy-titles.json", wiki_fetch if cfg.library.look_up_cast else None)
+        with db.session(cfg.db_path) as conn:
+            renames = tidy.propose(conn, titles)
+        titles.save()
+        return {"renames": renames, "looked_up": cfg.library.look_up_cast}
+
+    @app.post("/api/library/tidy/apply")
+    def tidy_apply(renames: list[dict] = Body(..., embed=True)):
+        """Rename the files chosen from the plan, each to the name given ([{id, new}])."""
+        try:
+            with library_scan.paused(), db.session(cfg.db_path) as conn:
+                result = tidy.apply(conn, renames, cfg.data_dir / "renames")
+        except ScanBusy as e:
+            raise HTTPException(status_code=409, detail=str(e))
+        except tidy.TidyError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        try:
+            library_scan.run()           # the new names give new titles and years
+        except (ScanBusy, ProbeToolMissing):
+            pass
+        return result
 
     @app.post("/api/library/scan/start", status_code=202)
     def start_scan():
