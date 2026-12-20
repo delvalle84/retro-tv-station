@@ -75,7 +75,7 @@ class MpvPlayer(Player):
         self._last_file_error: str | None = None
         self._white_limit = 100   # what the running mpv has loaded; a fresh mpv has no shader
         self._leveller = 0        # likewise: a fresh mpv has no audio filter
-        self._light = bool(cfg.output) and screen.is_light()
+        self._light = screen.is_light()      # also when station.toml sets the TV options by hand
 
     # ---- lifecycle ----------------------------------------------------------------------------
 

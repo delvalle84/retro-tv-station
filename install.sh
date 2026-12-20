@@ -11,7 +11,7 @@
 #   --output crt|hdmi|composite   how the TV is connected, instead of asking:
 #                                   crt        old TV, through an HDMI converter box
 #                                   hdmi       modern TV or monitor, straight from HDMI
-#                                   composite  old TV, from the Pi 4's own 3.5 mm jack
+#                                   composite  old TV, from the Pi 4's own 3.5 mm jack (a Zero 2: its TV pads)
 #   --drives all|none             use every USB drive, or none, instead of asking
 #   --yes                         accept the usual answer to everything else
 #   --version NAME                a particular release or branch
@@ -98,7 +98,7 @@ choose_output() {
         echo "  1  Old TV, with a converter box:   Pi's HDMI port > converter > coax or yellow cable > TV"
         echo "  2  Modern TV or monitor:           Pi's HDMI port > TV"
         if [ -n "$ZERO2" ]; then
-            echo "  3  Old TV, without a converter:    wires soldered to the Pi's TV pads (turns HDMI off; sound needs a USB adapter)"
+            echo "  3  Old TV, without a converter:    wires soldered to the Pi's TV pads (sound needs a USB adapter)"
         else
             [ -n "$PI5" ] || echo "  3  Old TV, without a converter:    Pi's 3.5 mm jack > yellow, red and white cable > TV (turns HDMI off)"
         fi
@@ -129,6 +129,8 @@ fetch() {
     if [ -n "$FROM" ]; then
         cp "$FROM" "$NEW/station.tar.gz"
     else
+        # This comes before install_packages, which is where curl would otherwise come from.
+        command -v curl > /dev/null || { apt-get update -qq; apt-get install -y -qq curl ca-certificates > /dev/null; }
         if [ -z "$VERSION" ]; then           # the latest release, or the main branch while there are none
             VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null |
                 python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || echo main)
@@ -146,7 +148,7 @@ fetch() {
     [ -f "$SRC/station/cli.py" ] && [ -f "$SRC/requirements.txt" ] || die "That isn't the station."
     # Releases from before the Zero 2 support treat it as an unknown Pi: full picture, software decoding, big buffers.
     [ -z "$ZERO2" ] || grep -q "def is_light" "$SRC/station/playout/screen.py" 2>/dev/null ||
-        die "This version of the station doesn't support the Zero 2 W yet. Try a newer one, or --version main."
+        die "This version of the station doesn't support the Zero 2 W yet. Try a newer one, or the main branch: ... | sudo bash -s -- --version main"
 }
 
 choose_drives() {
@@ -346,8 +348,8 @@ main() {
     step "Checking this Pi"
     check_machine
     choose_output
+    fetch                                # first, so a version that won't do is turned down before anything changes
     install_packages
-    fetch
     choose_drives
     place_files
     python_packages

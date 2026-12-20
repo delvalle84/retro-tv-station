@@ -8,6 +8,8 @@ import threading
 from pathlib import Path
 from typing import Callable
 
+from station.library.levels import _nice, _threads
+
 log = logging.getLogger(__name__)
 
 _locks: dict[int, threading.Lock] = {}
@@ -39,7 +41,7 @@ def ensure_thumbnail(thumb_dir: Path, media_id: int, source: str, duration_s: fl
             tmp.write_bytes(image)
             tmp.replace(out)
             return out
-        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{at:.1f}", "-i", source,
+        cmd = _nice() + [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *_threads(), "-ss", f"{at:.1f}", "-i", source,
                "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "4", str(tmp)]
         try:
             subprocess.run(cmd, capture_output=True, timeout=30, check=True)

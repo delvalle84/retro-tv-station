@@ -92,7 +92,7 @@ fullscreen = true
 # How the TV is connected:
 #   "crt"        old TV through a converter box on the Pi's HDMI port
 #   "hdmi"       modern TV or monitor, straight from the Pi's HDMI port
-#   "composite"  old TV from the Pi 4's own 3.5 mm jack. This also has to be switched on, so run install.sh again instead
+#   "composite"  old TV from the Pi 4's own 3.5 mm jack (or a Zero 2's TV pads). This also has to be switched on, so run install.sh again instead
 output = "{output}"
 
 [web]

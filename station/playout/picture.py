@@ -178,15 +178,28 @@ def mpv_properties(settings: dict, auto: dict | None = None, fill: float | None 
     }
 
 
+# Where luma 255 lands, above white, in a limited-range file. mpv passes it on, and VHS or camcorder copies often reach it.
+SUPER_WHITE = (255 - 16) / 219
+
+
 def light_properties(properties: dict) -> dict:
     """The same picture for a Zero 2, whose graphics processor is too small for extra drawing passes: no sharpening, and
-    the white limit done with contrast instead of a shader. That dims the whole picture a little rather than
-    only rolling off the highlights, but it keeps the buzz out of the sound just as well."""
+    the white limit done with contrast (and, for lifted blacks, brightness) instead of a shader. Contrast lowers the whole
+    picture in step rather than only rolling off the highlights, so it leaves room for super-white as well, and keeps
+    the buzz out of the sound just as well. A picture that is already dim enough is left alone."""
     out = properties | {"sharpen": 0.0}
-    if properties.get("white_limit", 100) < 100:
-        out["white_limit"] = 100
-        # mpv raises the picture to 1 / 8**(gamma / 100) last, so undo that to find the limit before it.
-        white = (properties["white_limit"] / 100) ** (8 ** (properties["gamma"] / 100))
-        c, b = 1 + properties["contrast"] / 100, properties["brightness"] / 100
-        out["contrast"] = math.floor(_clamp((min(c * white, white - b) - 1) * 100, -100, 100) + 1e-9)
+    if properties.get("white_limit", 100) >= 100:
+        return out
+    out["white_limit"] = 100
+    # mpv raises the picture to 1 / 8**(gamma / 100) last, so undo that to find the limit before it.
+    white = (properties["white_limit"] / 100) ** (8 ** (properties["gamma"] / 100))
+    c, b = 1 + properties["contrast"] / 100, properties["brightness"] / 100
+    if b > 0 and (white - b) / SUPER_WHITE < c / 2:
+        # Raised blacks leave little room under the limit: give some brightness back before more than half the
+        # contrast goes, or the picture would flatten to grey.
+        out["brightness"] = math.floor(max(0.0, white - c / 2 * SUPER_WHITE) * 100 + 1e-9)
+        b = out["brightness"] / 100
+    room = (white - b) / SUPER_WHITE
+    if c > room:
+        out["contrast"] = math.floor(_clamp((room - 1) * 100, -100, 100) + 1e-9)
     return out

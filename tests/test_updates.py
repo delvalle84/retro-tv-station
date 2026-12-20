@@ -145,6 +145,19 @@ class UpdateTest(unittest.TestCase):
                 self.refused(message)
                 self.up._lock.release()
 
+    def test_a_zero_2_only_takes_a_version_that_knows_it(self):
+        with mock.patch.object(updates.screen, "is_light", lambda: True):
+            self.offer()
+            self.refused("Zero 2")
+            self.up._lock.release()
+            files = {"station/__init__.py": f'__version__ = "{NEW}"\nSETUP = {SETUP}\n', "station/cli.py": "new",
+                     "station/playout/screen.py": "def is_light(root):\n", "requirements.txt": "fastapi\n"}
+            self.offer(data=archive(files))
+            self.up.install_error = None             # install() does this; the helper goes straight to _install
+            self.install()
+            self.assertIsNone(self.up.install_error)
+            self.assertEqual(self.text("station/cli.py"), "new")
+
     # ---- the trial after a restart ----
 
     def start(self, version_works=False):

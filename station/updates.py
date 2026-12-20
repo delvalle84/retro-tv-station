@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 
 from station import SETUP, __version__, db, service, update_guard
 from station.config import PROJECT_ROOT, Config
+from station.playout import screen
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +85,16 @@ def unpack(archive: Path, into: Path) -> None:
 def _constant(src: Path, name: str) -> str | None:
     m = re.search(rf'^{name} = "?([^"\n#]+?)"?\s*(?:#.*)?$', (src / "station/__init__.py").read_text(encoding="utf-8"), re.M)
     return m[1] if m else None
+
+
+def _supports_this_pi(src: Path) -> bool:
+    """A Zero 2 needs a version that knows it (screen.is_light), or it plays with a Pi 4's heavier settings."""
+    if not screen.is_light():
+        return True
+    try:
+        return "def is_light" in (src / "station/playout/screen.py").read_text(encoding="utf-8")
+    except OSError:
+        return False
 
 
 def _run(args: list, cwd: Path, timeout: float, problem: str) -> None:
@@ -215,6 +226,8 @@ class Updater:
                 raise UpdateError("The download isn't the version it says it is")
             if int(_constant(src, "SETUP") or 0) > SETUP:
                 raise UpdateError("This version also changes the Pi itself. Install it by running the installer's line again on the Pi.")
+            if not _supports_this_pi(src):
+                raise UpdateError("This version doesn't support the Zero 2 W, so it isn't installed. Wait for a newer one.")
         except (OSError, tarfile.TarError, EOFError):
             raise UpdateError("The download is damaged. Try again.") from None
 

@@ -54,8 +54,9 @@ def connectors(root: Path = Path("/")) -> list[Connector]:
 
 
 # Cheaper scaling, no dithering, and buffers that fit in 512 MB (mpv's own are 150 and 50). Every option here is in
-# mpv 0.35, the version in Raspberry Pi OS Bookworm: mpv doesn't start at all with one it doesn't know.
-LIGHT_ARGS = ("--scale=bilinear", "--dscale=bilinear", "--correct-downscaling=no", "--sigmoid-upscaling=no",
+# mpv 0.35, the version in Raspberry Pi OS Bookworm: mpv doesn't start at all with one it doesn't know. 0.37 turned
+# correct-, linear-downscaling and sigmoid-upscaling on, so all three are switched off here.
+LIGHT_ARGS = ("--scale=bilinear", "--dscale=bilinear", "--correct-downscaling=no", "--linear-downscaling=no", "--sigmoid-upscaling=no",
               "--dither-depth=no", "--vd-lavc-skiploopfilter=nonref",
               "--demuxer-max-bytes=24MiB", "--demuxer-max-back-bytes=4MiB")
 
@@ -67,18 +68,19 @@ def is_light(root: Path = Path("/")) -> bool:
 
 def _usb_sound(root: Path) -> str | None:
     """The name of a USB sound adapter, if one is plugged in."""
-    for d in sorted((root / "proc/asound").glob("card[0-9]*")):
-        if (d / "usbid").exists():
-            return _read(d / "id") or None
+    for d in sorted((root / "proc/asound").glob("card[0-9]*"), key=lambda d: int(d.name[4:]) if d.name[4:].isdigit() else 0):
+        # pcmNp is a playback device: a webcam's microphone is USB sound too, but has only pcmNc.
+        if (d / "usbid").exists() and any(d.glob("pcm*p")) and _read(d / "id"):
+            return _read(d / "id")
     return None
 
 
 def pi_generation(root: Path = Path("/")) -> int | None:
-    """4 for a Pi 4, 400 or Compute Module 4; 5 for a Pi 5, 500 or Compute Module 5; 3 for a Zero 2, which has a
+    """4 for a Pi 4, 400 or Compute Module 4 (or 4S); 5 for a Pi 5, 500 or Compute Module 5; 3 for a Zero 2, which has a
     Pi 3's chip; None for anything else."""
     if re.search(r"Raspberry Pi Zero 2\b", _read(root / "proc/device-tree/model")):
         return 3
-    m = re.search(r"Raspberry Pi (?:Compute Module )?([45])(?:00)?\b", _read(root / "proc/device-tree/model"))
+    m = re.search(r"Raspberry Pi (?:Compute Module )?([45])(?:00|S)?\b", _read(root / "proc/device-tree/model"))
     return int(m[1]) if m else None
 
 
