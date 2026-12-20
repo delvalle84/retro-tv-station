@@ -77,7 +77,6 @@ check_machine() {
     python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
         die "This Raspberry Pi OS is too old. It needs the version from 2023 (Bookworm) or newer."
     if [ -n "$ZERO2" ]; then
-        [ -n "$FROM" ] || die "The Zero 2 version isn't on GitHub. Run this with --from and the file it came in."
         note "The Zero 2 W is experimental. Use H.264 files, 480p if you can: most HEVC, AV1 and 4K is too much for it."
     fi
     note "$model, $(. "$ROOT/etc/os-release" && echo "$PRETTY_NAME")"

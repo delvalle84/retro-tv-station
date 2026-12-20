@@ -90,7 +90,7 @@ director in plain English.
 | Media probing | FFmpeg / ffprobe |
 | Dashboard | React + TypeScript, built with Vite |
 | AI director and program notes | Claude (Anthropic Python SDK), OpenAI (Responses API), or any OpenAI-compatible service |
-| Hardware | Raspberry Pi 4 or 5, USB media drive, HDMI-to-coax converter, black-and-white CRT |
+| Hardware | Raspberry Pi 4 or 5 (or a Zero 2 W, experimental), USB media drive, HDMI-to-coax converter, black-and-white CRT |
 
 ## Project layout
 
@@ -126,6 +126,11 @@ curl -fsSL https://raw.githubusercontent.com/delvalle84/retro-tv-station/main/in
 
 It works with an old TV through an HDMI converter box, an old TV from the Pi 4's own composite jack, or a modern TV straight from HDMI.
 (Pi 5 and composite haven't been tried on real hardware yet.)
+
+A Raspberry Pi Zero 2 W works too, as an experiment. It has a Pi 3's chip and 512 MB of memory, so the station notices it and
+plays with lighter settings: hardware H.264 decoding, simpler scaling, smaller buffers, no sharpening. Use H.264 files, 480p
+if you can; most HEVC, AV1 and 4K is too much for it. It has been tried on a real Zero 2 W feeding a CRT through an
+HDMI-to-coax converter.
 
 **2. Open `http://retrotv.local`** on your phone or computer. The station goes on the air by itself once it finds films, and a short list
 covers the rest.

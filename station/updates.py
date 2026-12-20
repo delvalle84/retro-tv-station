@@ -24,7 +24,6 @@ from pathlib import Path, PurePosixPath
 
 from station import SETUP, __version__, db, service, update_guard
 from station.config import PROJECT_ROOT, Config
-from station.playout import screen
 
 log = logging.getLogger(__name__)
 
@@ -152,8 +151,6 @@ class Updater:
         """Why this copy can't update itself, or None."""
         if (self.root / ".git").exists():
             return "This copy came from git. Update it with: git pull"
-        if screen.is_light():
-            return "This is the experimental version for a Pi Zero 2. The ordinary releases don't have its changes, so it isn't updated from here."
         if not service.can_restart():
             return "This copy wasn't set up by the Raspberry Pi installer, so update it the way you installed it."
         if not os.access(self.root, os.W_OK) or Path(sys.prefix).resolve() != (self.root / ".venv").resolve():
