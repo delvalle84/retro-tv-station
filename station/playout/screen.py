@@ -5,7 +5,11 @@ Pi 5, or from one boot to the next, is looked up here each time the player start
 
   crt        an old TV through a converter box (HDMI to coax, or HDMI to composite) on the Pi's HDMI port
   hdmi       a modern TV or monitor, straight from the Pi's HDMI port
-  composite  an old TV from the Pi's own composite output (Pi 4: the 3.5 mm jack, which switches HDMI off)
+  composite  an old TV from the Pi's own composite output (Pi 4: the 3.5 mm jack, which switches HDMI off;
+             Zero 2: the TV pads, which carry no sound, so that comes from a USB sound adapter)
+
+A Zero 2 W (experimental) has a Pi 3's chip, with a small graphics processor and 512 MB of memory, so the player is
+also told to take every shortcut it has. See is_light().
 
 Anything in playout.extra_args comes after these and wins.
 """
@@ -49,8 +53,31 @@ def connectors(root: Path = Path("/")) -> list[Connector]:
     return out
 
 
+# Cheaper scaling, no dithering, and buffers that fit in 512 MB (mpv's own are 150 and 50). Every option here is in
+# mpv 0.35, the version in Raspberry Pi OS Bookworm: mpv doesn't start at all with one it doesn't know.
+LIGHT_ARGS = ("--scale=bilinear", "--dscale=bilinear", "--correct-downscaling=no", "--sigmoid-upscaling=no",
+              "--dither-depth=no", "--vd-lavc-skiploopfilter=nonref",
+              "--demuxer-max-bytes=24MiB", "--demuxer-max-back-bytes=4MiB")
+
+
+def is_light(root: Path = Path("/")) -> bool:
+    """Is this a Zero 2, which needs the lighter picture?"""
+    return pi_generation(root) == 3
+
+
+def _usb_sound(root: Path) -> str | None:
+    """The name of a USB sound adapter, if one is plugged in."""
+    for d in sorted((root / "proc/asound").glob("card[0-9]*")):
+        if (d / "usbid").exists():
+            return _read(d / "id") or None
+    return None
+
+
 def pi_generation(root: Path = Path("/")) -> int | None:
-    """4 for a Pi 4, 400 or Compute Module 4; 5 for a Pi 5, 500 or Compute Module 5; None for anything else."""
+    """4 for a Pi 4, 400 or Compute Module 4; 5 for a Pi 5, 500 or Compute Module 5; 3 for a Zero 2, which has a
+    Pi 3's chip; None for anything else."""
+    if re.search(r"Raspberry Pi Zero 2\b", _read(root / "proc/device-tree/model")):
+        return 3
     m = re.search(r"Raspberry Pi (?:Compute Module )?([45])(?:00)?\b", _read(root / "proc/device-tree/model"))
     return int(m[1]) if m else None
 
@@ -61,7 +88,7 @@ def _mode(output: str, generation: int | None, modes: tuple[str, ...]) -> str | 
         return None                                  # the kernel already picked NTSC or PAL
     if output == "hdmi":
         # A Pi 4 can't draw smoothly at a 4K screen's own size, and the screen scales up better than it can.
-        wanted = ("1280x720", "1920x1080") if generation == 4 else ("1920x1080", "1280x720")
+        wanted = ("1280x720", "1920x1080") if generation in (3, 4) else ("1920x1080", "1280x720")
     else:
         wanted = CRT_MODES
     return next((m for m in wanted if m in modes), None)
@@ -74,8 +101,10 @@ def mpv_args(output: str, root: Path = Path("/")) -> list[str]:
     if output in ("crt", "composite"):
         args.append("--monitoraspect=4:3")           # 720x480 isn't 4:3 by its own count, but the tube is
     generation = pi_generation(root)
-    # A Pi 4 decodes H.264 in hardware. A Pi 5 doesn't, and its processor is fast enough not to need it.
-    args.append("--hwdec=v4l2m2m-copy" if generation == 4 else "--hwdec=no")
+    # A Pi 4 and a Zero 2 decode H.264 in hardware. A Pi 5 doesn't, and its processor is fast enough not to need it.
+    args.append("--hwdec=v4l2m2m-copy" if generation in (3, 4) else "--hwdec=no")
+    if generation == 3:
+        args += LIGHT_ARGS
     if not found:
         log.warning("No %s output found on this machine; leaving the choice of screen to mpv", output)
         return args
@@ -86,10 +115,20 @@ def mpv_args(output: str, root: Path = Path("/")) -> list[str]:
     if mode:
         args.append(f"--drm-mode={mode}" + ("@60" if mode in ("720x480", "640x480") else ""))
 
+    if output == "composite" and generation == 3:
+        # There may be a "Headphones" here too, but on a Zero 2 it isn't wired to anything.
+        usb = _usb_sound(root)
+        if usb:
+            args.append(f"--audio-device=alsa/plughw:CARD={usb},DEV=0")
+        else:
+            log.warning("No USB sound adapter found: a Zero 2 has no sound of its own over composite")
+        return args
     if output == "composite":
         card, device = "Headphones", "plughw"        # the jack's sound; a Pi 5 has none, so mpv picks (USB, say)
     else:
         card, device = f"vc4hdmi{int(c.name.rsplit('-', 1)[1]) - 1}", "hdmi"
+        if generation == 3:
+            card = "vc4hdmi"                         # one port, so it isn't numbered
     if (root / "proc/asound" / card).exists():
         args.append(f"--audio-device=alsa/{device}:CARD={card},DEV=0")
     return args

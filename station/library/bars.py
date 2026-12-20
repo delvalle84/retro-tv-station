@@ -12,7 +12,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 
-from station.library.levels import _nice
+from station.library.levels import _nice, _threads
 
 SAMPLES = 14               # frames per file, spread from 6% to 94% of the running time
 WIDTH = 480                # frames are shrunk to at most this before looking
@@ -34,8 +34,8 @@ class Frame:
 
 def read_frame(source: str, at: float, w: int, h: int, ffmpeg: str = "ffmpeg") -> Frame | None:
     """The brightness of the first keyframe at or after `at` seconds, shrunk to w x h."""
-    cmd = _nice() + [ffmpeg, "-hide_banner", "-loglevel", "error", "-skip_frame", "nokey", "-ss", f"{at:.1f}", "-i", source, "-map", "0:v:0",
-                     "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area,format=yuv420p,extractplanes=y", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+    cmd = _nice() + [ffmpeg, "-hide_banner", "-loglevel", "error", "-skip_frame", "nokey", *_threads(), "-ss", f"{at:.1f}", "-i", source,
+                     "-map", "0:v:0", "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area,format=yuv420p,extractplanes=y", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     out = subprocess.run(cmd, capture_output=True, timeout=60).stdout
     return Frame(w, h, out) if len(out) == w * h else None
 

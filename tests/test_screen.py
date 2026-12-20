@@ -61,6 +61,28 @@ class ScreenTest(unittest.TestCase):
             self.assertIn(a, args)
         self.assertFalse([a for a in args if "drm-mode" in a])
 
+    ZERO = "Raspberry Pi Zero 2 W Rev 1.0"
+
+    def test_zero_2_through_a_converter(self):
+        root = self.pi(self.ZERO, {"card0-HDMI-A-1": ("connected", CONVERTER), "card0-Composite-1": ("unknown", "")}, ("vc4hdmi",))
+        args = screen.mpv_args("crt", root)
+        for a in ("--hwdec=v4l2m2m-copy", "--drm-mode=720x480@60", "--audio-device=alsa/hdmi:CARD=vc4hdmi,DEV=0", *screen.LIGHT_ARGS):
+            self.assertIn(a, args)
+        self.assertTrue(screen.is_light(root))
+
+    def test_zero_2_composite_takes_its_sound_from_usb(self):
+        root = self.pi(self.ZERO, {"card0-Composite-1": ("unknown", "720x480i\n")}, ("Headphones", "card0", "card1"))
+        self.assertFalse([a for a in screen.mpv_args("composite", root) if "audio-device" in a])
+        (root / "proc/asound/card1/usbid").write_text("0d8c:0014\n")
+        (root / "proc/asound/card1/id").write_text("Device\n")
+        self.assertIn("--audio-device=alsa/plughw:CARD=Device,DEV=0", screen.mpv_args("composite", root))
+
+    def test_only_the_zero_2_is_light(self):
+        for model in ("Raspberry Pi 4 Model B Rev 1.5", "Raspberry Pi 5 Model B Rev 1.0", "Raspberry Pi Zero W Rev 1.1", "Some PC"):
+            root = self.pi(model, {"card1-HDMI-A-1": ("connected", CONVERTER)})
+            self.assertFalse(screen.is_light(root), model)
+            self.assertNotIn("--scale=bilinear", screen.mpv_args("crt", root))
+
     def test_generations(self):
         for model, gen in (("Raspberry Pi 400 Rev 1.0", 4), ("Raspberry Pi 500 Rev 1.0", 5), ("Raspberry Pi Compute Module 5 Rev 1.0", 5),
                            ("Raspberry Pi 3 Model B Rev 1.2", None), ("Some PC", None)):
