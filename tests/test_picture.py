@@ -173,16 +173,24 @@ class LightPictureTest(unittest.TestCase):
         player.apply_picture(picture.mpv_properties(picture.DEFAULTS | {"white_limit": 85, "sharpen": 1}))
         self.assertFalse([a for a in sent if a[1] == "glsl-shaders"])
         self.assertIn(("set_property", "sharpen", 0.0), sent)
-        self.assertIn(("set_property", "contrast", -15), sent)
+        self.assertIn(("set_property", "contrast", -23), sent)      # 85% even for luma 255
 
     def test_white_never_passes_the_limit(self):
+        # Every slider and Auto together: contrast -30..30 plus -15..45, brightness -30..30 plus -15..0, gamma -50..50.
         for white in (70, 85, 99):
-            for contrast in (-30, 0, 45):
-                for brightness in (-15, 0, 15):
-                    for gamma in (-20, 0, 20):
+            for contrast in (-45, -30, 0, 45, 75):
+                for brightness in (-45, -15, 0, 15, 30):
+                    for gamma in (-50, -20, 0, 20, 50):
                         p = picture.light_properties({"white_limit": white, "contrast": contrast, "brightness": brightness, "gamma": gamma})
-                        top = max(0, 1 + p["contrast"] / 100 + brightness / 100) ** (1 / 8 ** (gamma / 100))
-                        self.assertLessEqual(top, white / 100 + 1e-9)
+                        c, b = 1 + p["contrast"] / 100, p["brightness"] / 100
+                        top = max(0, c * picture.SUPER_WHITE + b) ** (1 / 8 ** (gamma / 100))
+                        self.assertLessEqual(top, white / 100 + 1e-9, (white, contrast, brightness, gamma))
+                        if c < (1 + contrast / 100) / 2 - 0.02:       # a dark limit can need that, but only once
+                            self.assertLessEqual(p["brightness"], 0, "flattened to grey with the blacks still raised")
+
+    def test_a_picture_dim_enough_already_is_left_alone(self):
+        p = picture.light_properties({"white_limit": 85, "contrast": -30, "brightness": 0, "gamma": 0})
+        self.assertEqual((p["contrast"], p["brightness"]), (-30, 0))
 
     def test_no_limit_leaves_contrast_alone(self):
         self.assertEqual(picture.light_properties({"white_limit": 100, "contrast": 12, "brightness": 0, "gamma": 0})["contrast"], 12)

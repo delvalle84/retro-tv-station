@@ -73,8 +73,13 @@ class ScreenTest(unittest.TestCase):
     def test_zero_2_composite_takes_its_sound_from_usb(self):
         root = self.pi(self.ZERO, {"card0-Composite-1": ("unknown", "720x480i\n")}, ("Headphones", "card0", "card1"))
         self.assertFalse([a for a in screen.mpv_args("composite", root) if "audio-device" in a])
-        (root / "proc/asound/card1/usbid").write_text("0d8c:0014\n")
-        (root / "proc/asound/card1/id").write_text("Device\n")
+        (root / "proc/asound/card1/usbid").write_text("046d:0825\n")          # a webcam: its microphone is no use
+        (root / "proc/asound/card1/id").write_text("U0x46d0x825\n")
+        (root / "proc/asound/card1/pcm0c").mkdir()
+        self.assertFalse([a for a in screen.mpv_args("composite", root) if "audio-device" in a])
+        (root / "proc/asound/card2/pcm0p").mkdir(parents=True)
+        (root / "proc/asound/card2/usbid").write_text("0d8c:0014\n")
+        (root / "proc/asound/card2/id").write_text("Device\n")
         self.assertIn("--audio-device=alsa/plughw:CARD=Device,DEV=0", screen.mpv_args("composite", root))
 
     def test_only_the_zero_2_is_light(self):
@@ -84,7 +89,7 @@ class ScreenTest(unittest.TestCase):
             self.assertNotIn("--scale=bilinear", screen.mpv_args("crt", root))
 
     def test_generations(self):
-        for model, gen in (("Raspberry Pi 400 Rev 1.0", 4), ("Raspberry Pi 500 Rev 1.0", 5), ("Raspberry Pi Compute Module 5 Rev 1.0", 5),
+        for model, gen in (("Raspberry Pi 400 Rev 1.0", 4), ("Raspberry Pi 500 Rev 1.0", 5), ("Raspberry Pi Compute Module 5 Rev 1.0", 5), ("Raspberry Pi Compute Module 4S Rev 1.0", 4),
                            ("Raspberry Pi 3 Model B Rev 1.2", None), ("Some PC", None)):
             self.assertEqual(screen.pi_generation(self.pi(model, {})), gen, model)
 

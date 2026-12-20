@@ -112,7 +112,7 @@ docs/           architecture and Raspberry Pi setup guide
 
 ## Set it up on a Raspberry Pi
 
-You need a Raspberry Pi 4 or 5 with Raspberry Pi OS Lite (64-bit), and your films on a USB drive or a Jellyfin server.
+You need a Raspberry Pi 4 or 5 (or a Zero 2 W, as an experiment) with Raspberry Pi OS Lite (64-bit), and your films on a USB drive or a Jellyfin server.
 **[The setup guide](docs/PI_SETUP.md) has every step**, from a blank SD card on, and what to check if there's no picture.
 
 **1. Run one line on the Pi.** It asks how the TV is connected and which USB drives hold your films, then installs the station and
@@ -130,7 +130,7 @@ It works with an old TV through an HDMI converter box, an old TV from the Pi 4's
 A Raspberry Pi Zero 2 W works too, as an experiment. It has a Pi 3's chip and 512 MB of memory, so the station notices it and
 plays with lighter settings: hardware H.264 decoding, simpler scaling, smaller buffers, no sharpening. Use H.264 files, 480p
 if you can; most HEVC, AV1 and 4K is too much for it. It has been tried on a real Zero 2 W feeding a CRT through an
-HDMI-to-coax converter.
+HDMI-to-coax converter. Until a release includes it, add `-s -- --version main` after `sudo bash` to install the main branch.
 
 **2. Open `http://retrotv.local`** on your phone or computer. The station goes on the air by itself once it finds films, and a short list
 covers the rest.
