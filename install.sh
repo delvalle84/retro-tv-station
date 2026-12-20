@@ -144,6 +144,9 @@ fetch() {
     SRC=$NEW/src
     [ -d "$SRC/station" ] || SRC=$(dirname "$(find "$SRC" -maxdepth 2 -type d -name station | head -1)")
     [ -f "$SRC/station/cli.py" ] && [ -f "$SRC/requirements.txt" ] || die "That isn't the station."
+    # Releases from before the Zero 2 support treat it as an unknown Pi: full picture, software decoding, big buffers.
+    [ -z "$ZERO2" ] || grep -q "def is_light" "$SRC/station/playout/screen.py" 2>/dev/null ||
+        die "This version of the station doesn't support the Zero 2 W yet. Try a newer one, or --version main."
 }
 
 choose_drives() {
